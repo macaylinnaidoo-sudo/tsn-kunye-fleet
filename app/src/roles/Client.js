@@ -36,7 +36,7 @@ export default function Client({ profile, Shell }) {
         <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
       ) : (
         <>
-          <Tabs value={tab} onChange={setTab} tabs={[['loads', 'My loads', loads.length || ''], ['book', 'Book a truck']]} />
+          <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', loads.length || ''], ['book', 'Book a truck']]} />
           {tab === 'loads' && (
             <View style={{ gap: 10 }}>
               {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}

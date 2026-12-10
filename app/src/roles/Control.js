@@ -10,7 +10,7 @@ import FleetMap from '../components/FleetMap';
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
 // Control room: used by dispatchers, and inside the admin view.
-export function ControlBody({ profile }) {
+export function ControlBody({ profile, bottomTabs = true }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
   const [loads, setLoads] = useState([]);
@@ -58,7 +58,7 @@ export function ControlBody({ profile }) {
         <Stat value={pods} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
         <Stat value={alerts} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
       </View>
-      <Tabs value={tab} onChange={setTab} tabs={[
+      <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
         ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', issues.length + faults.length || ''], ['new', 'New load']
       ]} />
 

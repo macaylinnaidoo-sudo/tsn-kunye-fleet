@@ -16,8 +16,8 @@ export default function Admin({ profile, Shell }) {
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
-      <Tabs value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies and trucks']]} />
-      {tab === 'ops' && <ControlBody profile={profile} />}
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies']]} />
+      {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} />}
       {tab === 'users' && <Users />}
       {tab === 'companies' && <Companies />}
     </Shell>

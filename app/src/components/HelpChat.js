@@ -47,7 +47,7 @@ export default function HelpChat({ role }) {
   if (!open) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Open help chat" onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.fab, SHADOW, pressed && { opacity: 0.8 }]}>
+        style={({ pressed }) => [styles.fab, role !== 'driver' && { bottom: 92 }, SHADOW, pressed && { opacity: 0.8 }]}>
         <Text style={styles.fabIcon}>?</Text>
         <Text style={styles.fabText}>Help</Text>
       </Pressable>

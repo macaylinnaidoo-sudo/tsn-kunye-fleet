@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { forwardRef, useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { C, FONT, GLASS, SHADOW, GLOW, CARD_GLASS } from './lib';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, busy }) {
@@ -24,13 +25,67 @@ export function L({ children, style }) {
   return <Text style={[styles.l, style]}>{children}</Text>;
 }
 
-export function Field({ label, ...props }) {
+export const Field = forwardRef(function Field({ label, hint, style, ...props }, ref) {
+  const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.l}>{label}</Text>
-      <TextInput placeholderTextColor="rgba(235, 235, 245, 0.3)" style={styles.input} {...props} />
+      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor="rgba(235, 235, 245, 0.3)"
+        {...props}
+        onFocus={(e) => { setFocus(true); props.onFocus?.(e); }}
+        onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
+        style={[styles.input, focus && styles.inputFocus, style]} />
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
+});
+
+// Password box with a Show / Hide button and a Caps Lock warning on computers.
+export const PasswordField = forwardRef(function PasswordField({ label = 'Password', ...props }, ref) {
+  const [show, setShow] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [caps, setCaps] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !focus || typeof window === 'undefined') return;
+    const check = (e) => { if (e.getModifierState) setCaps(e.getModifierState('CapsLock')); };
+    window.addEventListener('keydown', check);
+    window.addEventListener('keyup', check);
+    return () => { window.removeEventListener('keydown', check); window.removeEventListener('keyup', check); };
+  }, [focus]);
+  return (
+    <View>
+      <View>
+      <Field ref={ref} label={label} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} spellCheck={false}
+        {...props} style={{ paddingRight: 84 }}
+        onFocus={(e) => { setFocus(true); props.onFocus?.(e); }}
+        onBlur={(e) => { setFocus(false); setCaps(false); props.onBlur?.(e); }} />
+      <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'}
+        onPress={() => setShow((v) => !v)} hitSlop={8} style={styles.eye}>
+        <Text style={styles.eyeText}>{show ? 'Hide' : 'Show'}</Text>
+      </Pressable>
+      </View>
+      {caps ? <Text style={[styles.hint, { color: C.warn, marginTop: 6 }]}>Caps Lock is on</Text> : null}
+    </View>
+  );
+});
+
+// Green tick or grey dot list, used for new-password rules.
+export function Checklist({ items }) {
+  return (
+    <View style={{ gap: 4 }} accessibilityRole="list">
+      {items.map(([text, ok]) => (
+        <Text key={text} style={[styles.hint, { color: ok ? C.ok : C.mut }]}>{ok ? '✓' : '○'}  {text}</Text>
+      ))}
+    </View>
+  );
+}
+
+// Green success box or neutral info box.
+export function Notice({ text, tone = 'ok' }) {
+  if (!text) return null;
+  const fg = tone === 'ok' ? C.ok : tone === 'warn' ? C.warn : C.ink;
+  const bg = tone === 'ok' ? C.okb : tone === 'warn' ? C.warnb : C.fill;
+  return <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: fg, backgroundColor: bg }]}>{text}</Text>;
 }
 
 export function Pill({ text, tone = 'ok' }) {
@@ -41,7 +96,7 @@ export function Pill({ text, tone = 'ok' }) {
 
 export function ErrorText({ text }) {
   if (!text) return null;
-  return <Text style={{ color: C.bad, fontSize: 15 }}>{text}</Text>;
+  return <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.notice, { color: C.bad, backgroundColor: C.badb }]}>{text}</Text>;
 }
 
 // Big-number tile for dashboards. tone: 'red' | 'ok' | 'warn' | 'bad' | 'mut'.
@@ -84,7 +139,12 @@ const styles = StyleSheet.create({
   card: { ...CARD_GLASS, borderRadius: 24, padding: 18, gap: 8, borderWidth: 1, borderColor: C.line, ...SHADOW },
   h: { fontSize: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.6, fontFamily: FONT },
   l: { fontSize: 15, color: C.mut, fontFamily: FONT },
-  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, fontFamily: FONT },
+  input: { outlineStyle: 'none', minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, fontFamily: FONT },
+  inputFocus: { borderColor: 'rgba(254, 0, 0, 0.6)', backgroundColor: 'rgba(255, 255, 255, 0.11)' },
+  hint: { fontSize: 13, color: C.mut, fontFamily: FONT },
+  eye: { position: 'absolute', right: 6, bottom: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
+  eyeText: { color: C.red, fontSize: 15, fontWeight: '700', fontFamily: FONT },
+  notice: { fontSize: 15, lineHeight: 21, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, overflow: 'hidden', fontFamily: FONT },
   pill: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT },
   stat: { ...CARD_GLASS, flexGrow: 1, flexBasis: 150, minHeight: 112, borderRadius: 22, padding: 16, gap: 4, borderWidth: 1, borderColor: C.line, overflow: 'hidden', ...SHADOW },
   statBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },

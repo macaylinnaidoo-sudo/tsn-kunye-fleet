@@ -4,11 +4,45 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { decode } from 'base64-arraybuffer';
 
+const WEB = Platform.OS === 'web' && typeof window !== 'undefined';
+
+// Read the password-reset link details before the Supabase client clears the URL.
+const hash = new URLSearchParams(WEB ? window.location.hash.replace(/^#/, '') : '');
+export const RESET_LINK = {
+  opened: hash.get('type') === 'recovery',
+  error: hash.get('error_code') || hash.get('error') ? (hash.get('error_code') === 'otp_expired'
+    ? 'That reset link has expired or was already used. Ask for a new one below.'
+    : 'That reset link did not work. Ask for a new one below.') : ''
+};
+if (WEB && hash.get('error')) window.history.replaceState(null, '', window.location.pathname);
+
+// Where reset-password emails send people back to.
+export const SITE_URL = WEB ? window.location.origin : 'https://fleet.tsnkunye.co.za';
+
 export const supabase = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
-  { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } }
+  // On the website the client reads the reset link from the URL; the phone app has no URL.
+  { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: WEB } }
 );
+
+// Plain-English sign-in errors. Never says whether an account exists.
+export function authMessage(error, fallback) {
+  if (!error) return '';
+  const m = String(error.message ?? '').toLowerCase();
+  if (error.status === 429 || /rate limit|too many|security purposes/.test(m)) return 'Too many tries. Wait a few minutes, then try again.';
+  if (error.name === 'AuthRetryableFetchError' || /failed to fetch|network|load failed/.test(m)) return "Can't reach the server. Check your internet connection and try again.";
+  return fallback;
+}
+
+// Rules for a new password. Returns the list with pass/fail for each.
+export function passwordRules(pw) {
+  return [
+    ['At least 8 characters', pw.length >= 8],
+    ['A letter and a number', /[a-z]/i.test(pw) && /\d/.test(pw)],
+    ['No spaces at the start or end', pw.length > 0 && pw.trim() === pw]
+  ];
+}
 
 // Dark iOS 27 style (Liquid Glass) matching tsnkunye.co.za: charcoal night background,
 // red glow, frosted glass cards and TSN Red capsule buttons.

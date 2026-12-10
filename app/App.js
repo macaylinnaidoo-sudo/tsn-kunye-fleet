@@ -89,7 +89,7 @@ export function Shell({ children, wide }) {
 function Glow() {
   const blur = Platform.OS === 'web' ? { filter: 'blur(90px)' } : { opacity: 0.5 };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
       <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: 'rgba(254, 0, 0, 0.28)' }, blur]} />
       <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: 'rgba(232, 34, 59, 0.18)' }, blur]} />
     </View>

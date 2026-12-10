@@ -44,6 +44,24 @@ export function ErrorText({ text }) {
   return <Text style={{ color: C.bad, fontSize: 15 }}>{text}</Text>;
 }
 
+// Big-number tile for dashboards. tone: 'red' | 'ok' | 'warn' | 'bad' | 'mut'.
+export function Stat({ value, label, tone = 'mut', onPress }) {
+  const fg = { red: C.red, ok: C.ok, warn: C.warn, bad: C.bad, mut: C.ink }[tone];
+  const body = (
+    <>
+      <View style={[styles.statBar, { backgroundColor: tone === 'mut' ? C.line : fg }]} />
+      <Text style={[styles.statNum, { color: fg }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </>
+  );
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress}
+      style={({ pressed }) => [styles.stat, pressed && { opacity: 0.8 }]}>
+      {body}
+    </Pressable>
+  );
+}
+
 // Small red pill label above a heading, like the website's "SOLAR EPC · BESS" tag.
 export function Eyebrow({ text }) {
   return (
@@ -68,6 +86,10 @@ const styles = StyleSheet.create({
   l: { fontSize: 15, color: C.mut, fontFamily: FONT },
   input: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, fontFamily: FONT },
   pill: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT },
+  stat: { ...CARD_GLASS, flexGrow: 1, flexBasis: 150, minHeight: 112, borderRadius: 22, padding: 16, gap: 4, borderWidth: 1, borderColor: C.line, overflow: 'hidden', ...SHADOW },
+  statBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
+  statNum: { fontSize: 38, fontWeight: '800', letterSpacing: -1, fontFamily: FONT, fontVariant: ['tabular-nums'] },
+  statLabel: { fontSize: 14, fontWeight: '600', color: C.mut, fontFamily: FONT },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: 'rgba(254, 0, 0, 0.35)' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
   eyebrowText: { color: '#ffb3b3', fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }

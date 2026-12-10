@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf } from '../lib';
-import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
+import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -17,16 +17,19 @@ export function ControlBody({ profile }) {
   const [locs, setLocs] = useState([]);
   const [issues, setIssues] = useState([]);
   const [checks, setChecks] = useState([]);
+  const [today, setToday] = useState(0);
 
   const refresh = useCallback(async () => {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
-    const [{ data: l }, { data: d }, { data: i }, { data: c }] = await Promise.all([
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const [{ data: l }, { data: d }, { data: i }, { data: c }, { count: t }] = await Promise.all([
       supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)').in('status', OPEN).order('pickup_at', { nullsFirst: false }).order('created_at', { ascending: false }),
       supabase.from('driver_locations').select('*, profiles(full_name)').order('updated_at', { ascending: false }),
       supabase.from('issues').select('*, profiles(full_name)').eq('status', 'open').order('created_at', { ascending: false }),
-      supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false })
+      supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
+      supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
-    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []);
+    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0);
   }, []);
 
   useEffect(() => {
@@ -44,8 +47,17 @@ export function ControlBody({ profile }) {
 
   const waiting = loads.filter((l) => l.status === 'requested').length;
   const faults = checks.filter((c) => c.faults > 0);
+  const moving = loads.filter((l) => ['at_pickup', 'in_transit', 'at_drop'].includes(l.status)).length;
+  const pods = loads.filter((l) => l.status === 'delivered').length;
+  const alerts = issues.length + faults.length;
   return (
     <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <Stat value={today} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
+        <Stat value={moving} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
+        <Stat value={pods} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
+        <Stat value={alerts} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
+      </View>
       <Tabs value={tab} onChange={setTab} tabs={[
         ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', issues.length + faults.length || ''], ['new', 'New load']
       ]} />

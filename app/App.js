@@ -7,6 +7,7 @@ import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
+import HelpChat from './src/components/HelpChat';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -50,14 +51,17 @@ export default function App() {
   }
   const props = { uid, profile, Shell };
   const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
-  return <AccountButton.Provider value={() => setAccount(true)}><Role {...props} /></AccountButton.Provider>;
+  return <AccountButton.Provider value={() => setAccount(true)}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
 }
 
 // Lets the top bar show an "Account" button once someone is signed in.
 const AccountButton = createContext(null);
+// The signed-in profile, so the shell can show the help chat.
+const HelpRole = createContext(null);
 
 export function Shell({ children, wide }) {
   const openAccount = useContext(AccountButton);
+  const helpRole = useContext(HelpRole);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="light" />
@@ -76,6 +80,7 @@ export function Shell({ children, wide }) {
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
+      {helpRole ? <HelpChat role={helpRole} /> : null}
     </SafeAreaView>
   );
 }
@@ -457,7 +462,7 @@ function Consent({ uid, onDone }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, gap: 16, paddingBottom: 48, width: '100%', alignSelf: 'center' },
+  wrap: { padding: 20, gap: 16, paddingBottom: 96, width: '100%', alignSelf: 'center' },
   bar: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
   logo: { width: 180, height: 32 },
   li: { fontSize: 17, color: C.ink, fontFamily: FONT },

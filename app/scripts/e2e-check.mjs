@@ -20,7 +20,19 @@ if (!url || !anon || !password || !otp) {
 }
 const adminEmail = process.env.ADMIN_EMAIL || 'tristan@tsnkunye.co.za';
 const adminPassword = process.env.ADMIN_PASSWORD || password;
-const [phone1, phone2] = (process.env.DRIVER_PHONES || '+27000000001,+27000000002').split(',').map((s) => s.trim());
+function toE164(raw) {
+  let s = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (!s) return '';
+  if (s.startsWith('00')) s = `+${s.slice(2)}`;
+  if (!s.startsWith('+')) s = s.startsWith('27') ? `+${s}` : `+27${s.replace(/^0/, '')}`;
+  if (s.startsWith('+270')) s = `+27${s.slice(4)}`;
+  return s;
+}
+const [phone1, phone2] = (process.env.DRIVER_PHONES || '+27999000001,+27999000002').split(',').map(toE164);
+if (!phone1 || !phone2) {
+  console.error('DRIVER_PHONES needs two numbers, separated by a comma.');
+  process.exit(1);
+}
 
 let passed = 0, failed = 0;
 function ok(cond, label, extra = '') {
@@ -33,6 +45,13 @@ async function must(p, label) {
   if (error) { ok(false, label, error.message); throw new Error(`Stopped at: ${label}`); }
   ok(true, label);
   return data;
+}
+
+// An update blocked by the security rules changes 0 rows without an error, so check the row count.
+async function mustUpdate(q, label) {
+  const rows = await must(q.select('id'), label);
+  if (rows.length !== 1) { ok(false, `${label} (row actually changed)`, `${rows.length} rows`); throw new Error(`Stopped at: ${label}`); }
+  return rows;
 }
 
 function client() { return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }); }
@@ -92,7 +111,7 @@ try {
   const seen = await must(dispatch.from('loads').select('id').eq('id', load.id), 'Control room can see the booking');
   ok(seen.length === 1, 'Booking shows in the control room list');
   const trucks = await must(dispatch.from('trucks').select('id, reg').limit(1), 'Control room can list its trucks');
-  await must(dispatch.from('loads').update({ driver_id: pr.id, truck_id: trucks[0]?.id ?? null, status: 'assigned' }).eq('id', load.id), 'Control room assigns driver and truck');
+  await mustUpdate(dispatch.from('loads').update({ driver_id: pr.id, truck_id: trucks[0]?.id ?? null, status: 'assigned' }).eq('id', load.id), 'Control room assigns driver and truck');
   await must(dispatch.from('load_events').insert({ load_id: load.id, type: 'assigned' }), 'Assignment event recorded');
 
   console.log('\n4. Driver runs the job');
@@ -103,7 +122,7 @@ try {
   ok(mine[0]?.status === 'assigned', 'Job shows as assigned to the driver');
   for (const [type, status] of [['arrived_pickup', 'at_pickup'], ['departed_pickup', 'in_transit'], ['arrived_drop', 'at_drop']]) {
     await must(driver.from('load_events').insert({ load_id: load.id, type, lat: -29.81, lng: 30.86 }), `Event ${type} recorded`);
-    await must(driver.from('loads').update({ status }).eq('id', load.id), `Status moves to ${status}`);
+    await mustUpdate(driver.from('loads').update({ status }).eq('id', load.id), `Status moves to ${status}`);
   }
   await must(driver.from('issues').insert({ driver_id: pr.id, load_id: load.id, kind: 'Delay', note: 'Automated check: queue at gate' }), 'Driver reports an issue');
 
@@ -115,7 +134,7 @@ try {
   ok(!!wrongFolder, 'Driver cannot upload into someone else\'s photo folder');
   const [pod] = await must(driver.from('pods').insert({ load_id: load.id, driver_id: pr.id, receiver_name: 'Gate Clerk', seal_no: 'S-1', photos: [path] }).select(), 'POD saved');
   await must(driver.from('load_events').insert({ load_id: load.id, type: 'delivered' }), 'Delivered event recorded');
-  await must(driver.from('loads').update({ status: 'delivered' }).eq('id', load.id), 'Status moves to delivered');
+  await mustUpdate(driver.from('loads').update({ status: 'delivered' }).eq('id', load.id), 'Status moves to delivered');
 
   console.log('\n5. AI POD check');
   const { data: ai, error: aiErr } = await driver.functions.invoke('pod-check', { body: { pod_id: pod.id } });
@@ -127,8 +146,8 @@ try {
   console.log('\n6. Client approves');
   const podSeen = await must(cust.from('pods').select('id').eq('load_id', load.id), 'Client can see the POD');
   ok(podSeen.length === 1, 'POD visible to the client');
-  await must(cust.from('pods').update({ client_decision: 'approved', decided_at: new Date().toISOString() }).eq('id', pod.id), 'Client approves the POD');
-  await must(cust.from('loads').update({ status: 'approved' }).eq('id', load.id), 'Load status moves to approved');
+  await mustUpdate(cust.from('pods').update({ client_decision: 'approved', decided_at: new Date().toISOString() }).eq('id', pod.id), 'Client approves the POD');
+  await mustUpdate(cust.from('loads').update({ status: 'approved' }).eq('id', load.id), 'Load status moves to approved');
 
   console.log('\n7. Everything landed in the database');
   const final = await must(admin.from('loads').select('status, driver_id, truck_id').eq('id', load.id).single(), 'Admin reads the load');
@@ -143,7 +162,8 @@ try {
   ok(true, 'Driver clocks out');
   console.log(`\nLoad ${load.ref} walked from booking to approval.`);
 } catch (e) {
-  console.log(`\n${e.message}`);
+  failed++;
+  console.log(`\n  FAIL  ${e.message}`);
 }
 console.log(`\n${passed} passed, ${failed} failed.`);
 process.exit(failed ? 1 : 0);

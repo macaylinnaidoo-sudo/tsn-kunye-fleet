@@ -23,7 +23,7 @@ Drivers have no email: they sign in with their cell number and a 6-digit SMS cod
 
 1. Open an account with an SMS provider that Supabase supports (Twilio, MessageBird or Vonage; Twilio works for South African numbers). This is paid per SMS.
 2. In Supabase, Authentication, Sign In / Providers, Phone: turn it on, pick the provider and paste its keys.
-3. On the same screen, under test phone numbers and OTPs, add `27000000001=123456, 27000000002=123456` (pick your own code). These are the two test drivers from step 3: they sign in with that fixed code and no SMS is sent.
+3. On the same screen, under test phone numbers and OTPs, add `27999000001=123456, 27999000002=123456` (pick your own code). These are the two test drivers from step 3: they sign in with that fixed code and no SMS is sent.
 
 ## 2. Server functions (AI POD check and user admin)
 
@@ -50,7 +50,7 @@ This creates your master admin login, a pilot transporter and client, two trucks
 | Admin (master) | ADMIN_EMAIL + DEMO_PASSWORD |
 | Control room | dispatch@tsnfleet.demo + DEMO_PASSWORD |
 | Client | client@tsnfleet.demo + DEMO_PASSWORD |
-| Driver 1 and 2 | 000 000 0001 and 000 000 0002 + the test code from step 1b |
+| Driver 1 and 2 | 099 900 0001 and 099 900 0002 + the test code from step 1b |
 
 Delete or replace the test users once real people are added.
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, toE164 } from './src/lib';
+import { supabase, C, toE164, isValidPhone } from './src/lib';
 import { Tabs } from './src/components/common';
 import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
@@ -102,12 +102,15 @@ function PhoneLogin() {
   async function send() {
     setErr('');
     const e164 = toE164(phone);
-    if (e164.length < 11) return setErr('Enter the cell number your control room registered for you.');
+    if (!isValidPhone(e164)) return setErr('Enter your full cell number, like 082 123 4567.');
     setBusy(true);
     // shouldCreateUser: false, so only numbers an admin has added can sign in.
     const { error } = await supabase.auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: false } });
     setBusy(false);
-    if (error) return setErr('We could not send a code to that number. Check it, or ask your control room to add you.');
+    if (error) {
+      const wait = error.status === 429 || /second|rate|limit/i.test(error.message ?? '');
+      return setErr(wait ? 'Wait a minute before asking for a new code.' : 'We could not send a code to that number. Check it, or ask your control room to add you.');
+    }
     setSentTo(e164); setCode('');
   }
 

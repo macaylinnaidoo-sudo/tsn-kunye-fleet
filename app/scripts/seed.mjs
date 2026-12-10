@@ -5,7 +5,7 @@
 //   control room and client sign in with email + DEMO_PASSWORD,
 //   drivers sign in with their cell number + SMS code (no email, no password).
 // DRIVER_PHONES (optional, comma separated) sets the two test drivers' numbers. The defaults
-// (+27000000001 and +27000000002) are not real numbers: add them in Supabase under
+// (+27999000001 and +27999000002) are not real numbers: add them in Supabase under
 // Authentication, Sign In / Providers, Phone, "Test phone numbers and OTPs" so they sign in with a fixed code.
 // Add real users later from the Admin screen in the app.
 import { createClient } from '@supabase/supabase-js';
@@ -29,7 +29,19 @@ const [transporter] = await must(db.from('companies').insert({ name: 'Pilot Tran
 const [client] = await must(db.from('companies').insert({ name: 'Pilot Client', kind: 'client' }).select());
 
 const adminEmail = process.env.ADMIN_EMAIL || 'tristan@tsnkunye.co.za';
-const [phone1, phone2] = (process.env.DRIVER_PHONES || '+27000000001,+27000000002').split(',').map((s) => s.trim());
+function toE164(raw) {
+  let s = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (!s) return '';
+  if (s.startsWith('00')) s = `+${s.slice(2)}`;
+  if (!s.startsWith('+')) s = s.startsWith('27') ? `+${s}` : `+27${s.replace(/^0/, '')}`;
+  if (s.startsWith('+270')) s = `+27${s.slice(4)}`;
+  return s;
+}
+const [phone1, phone2] = (process.env.DRIVER_PHONES || '+27999000001,+27999000002').split(',').map(toE164);
+if (!phone1 || !phone2) {
+  console.error('DRIVER_PHONES needs two numbers, separated by a comma.');
+  process.exit(1);
+}
 const people = [
   { key: 'admin', email: adminEmail, full_name: 'Tristan', role: 'admin', company_id: null },
   { key: 'dispatch', email: 'dispatch@tsnfleet.demo', full_name: 'Control Room', role: 'dispatcher', company_id: transporter.id },

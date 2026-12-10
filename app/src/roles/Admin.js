@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, C, toE164 } from '../lib';
+import { supabase, C, toE164, isValidPhone } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
@@ -44,6 +44,7 @@ function Users() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState(null);
+  const [smsIds, setSmsIds] = useState(new Set());
 
   const refresh = useCallback(async () => {
     const [{ data: p }, { data: c }] = await Promise.all([
@@ -51,6 +52,7 @@ function Users() {
       supabase.from('companies').select('*').order('name')
     ]);
     setPeople(p ?? []); setCompanies(c ?? []);
+    try { const r = await call({ action: 'login_types' }); setSmsIds(new Set(r.sms ?? [])); } catch {}
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -68,7 +70,7 @@ function Users() {
     setErr('');
     if (!f.full_name.trim()) return setErr('Enter their name.');
     if (f.role === 'driver' && !f.email.trim()) {
-      if (toE164(f.phone).length < 11) return setErr('Enter the driver\'s cell number. They sign in with an SMS code.');
+      if (!isValidPhone(toE164(f.phone))) return setErr('Enter the driver\'s cell number. They sign in with an SMS code.');
     } else if (!f.email.includes('@')) return setErr('Enter a valid email.');
     if (f.role !== 'admin' && !f.company_id) return setErr('Choose the company this person belongs to.');
     setBusy(true);
@@ -131,7 +133,7 @@ function Users() {
             <L>{ROLES.find((r) => r[0] === p.role)?.[1]} · {p.companies?.name ?? 'TSN Kunye'}{p.phone ? ` · ${p.phone}` : ''}</L>
           </View>
           {!p.popia_consent_at && <Pill text="Not signed in yet" tone="mut" />}
-          {p.role === 'driver' && p.phone
+          {smsIds.has(p.id)
             ? <Pill text="Signs in by SMS code" tone="mut" />
             : <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />}
         </Card>

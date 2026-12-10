@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf } from '../lib';
+import { alertUser } from '../permissions';
+import { VoicePlayer } from '../components/VoiceNote';
 import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
@@ -36,9 +38,18 @@ export function ControlBody({ profile, bottomTabs = true }) {
   useEffect(() => {
     refresh();
     const ch = supabase.channel('control-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads' }, (e) => {
+        const l = e.new;
+        if (l?.status === 'requested' && e.eventType === 'INSERT') alertUser(`book-${l.id}`, 'New booking', `${l.pickup_name} to ${l.drop_name}`);
+        if (l?.status === 'disputed') alertUser(`dispute-${l.id}`, 'Delivery disputed', `${l.ref ?? ''} ${l.pickup_name} to ${l.drop_name}`.trim());
+        refresh();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'issues' }, (e) => {
+        const i = e.new;
+        alertUser(`issue-${i.id}`, 'Driver alert', `${i.kind ?? 'Issue'}${i.note ? `: ${i.note}` : ''}`);
+        refresh();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicle_checks' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -82,6 +93,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.bad }}>{i.kind} · {i.profiles?.full_name}</Text>
               <Text style={{ fontSize: 15, color: C.bad }}>{timeOf(i.created_at)}{i.note ? ` · ${i.note}` : ''}</Text>
               {i.photo_path && <Photo path={i.photo_path} />}
+              {i.voice_path && <VoicePlayer path={i.voice_path} />}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
                 <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />

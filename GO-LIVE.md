@@ -7,7 +7,7 @@ The same code runs as the iPhone app and as the website. Do these steps on a lap
 ## What you need
 
 - A laptop with Node.js 20 or newer
-- Free accounts: Supabase, Expo, Cloudflare (and GitHub to store the code)
+- Free accounts: Supabase and Expo (and GitHub to store the code). The website runs on the existing Fairhost cPanel hosting.
 - An Anthropic API key with a low monthly spend limit, for the AI POD check
 - For TestFlight: your Apple Developer account
 
@@ -160,7 +160,6 @@ What it does: every transporter gets an EFT reference (TSNF-0001), a 90 day free
 ## Known POC limits
 
 - Location sharing runs while the app is open (background tracking comes with the full build).
-- Photos are visible to any signed-in user of the pilot; tighten per company before more companies join.
 - Address search uses OpenStreetMap's free service, fine for pilot volumes only.
 - Supabase's free plan pauses a project after a week without use and has no daily backups.
 - Not in the POC: payments and escrow, the marketplace, contracts, ratings, recovery partners, tracker integrations.

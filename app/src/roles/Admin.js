@@ -4,6 +4,7 @@ import { supabase, C, toE164, isValidPhone } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
+import RateCards from '../components/RateCards';
 import BrandEditor from '../components/BrandEditor';
 import Subscribers from './Subscribers';
 
@@ -152,6 +153,7 @@ function Users() {
 function Companies() {
   const [companies, setCompanies] = useState([]);
   const [branding, setBranding] = useState(null);
+  const [rates, setRates] = useState(null);
   const [trucks, setTrucks] = useState([]);
   const [name, setName] = useState('');
   const [kind, setKind] = useState('transporter');
@@ -207,8 +209,14 @@ function Companies() {
             <Pressable accessibilityRole="button" onPress={() => setBranding(branding === c.id ? null : c.id)} hitSlop={8}>
               <Text style={{ color: C.redInk, fontWeight: '600' }}>{branding === c.id ? 'Close' : 'Branding'}</Text>
             </Pressable>
+            {c.kind === 'transporter' && (
+              <Pressable accessibilityRole="button" onPress={() => setRates(rates === c.id ? null : c.id)} hitSlop={8}>
+                <Text style={{ color: C.redInk, fontWeight: '600' }}>{rates === c.id ? 'Close' : 'Rates'}</Text>
+              </Pressable>
+            )}
           </View>
           <L>{c.kind === 'transporter' ? 'Transporter' : 'Client'}{c.kind === 'transporter' ? ` · trucks: ${trucks.filter((t) => t.company_id === c.id).map((t) => t.reg).join(', ') || 'none yet'}` : ''}</L>
+          {rates === c.id ? <RateCards company={c} /> : null}
           {branding === c.id ? <BrandEditor company={c} onSaved={(d) => setCompanies((all) => all.map((x) => (x.id === d.id ? { ...x, ...d } : x)))} /> : null}
         </Card>
       ))}

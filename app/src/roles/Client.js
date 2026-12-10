@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { supabase } from '../lib';
+import { alertUser } from '../permissions';
 import { Btn, H, L, Pill, Eyebrow } from '../ui';
 import { LoadRow, Tabs } from '../components/common';
 import LoadForm from '../components/LoadForm';
@@ -14,13 +15,19 @@ export default function Client({ profile, Shell }) {
   const refresh = useCallback(async () => {
     const { data } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)')
       .eq('client_id', profile.company_id).order('created_at', { ascending: false }).limit(50);
-    setLoads(data ?? []);
+    const closed = (l) => ['cancelled', 'approved', 'closed'].includes(l.status);
+    setLoads((data ?? []).sort((a, b) => closed(a) - closed(b)));
   }, [profile.company_id]);
 
   useEffect(() => {
     refresh();
     const ch = supabase.channel('client-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `client_id=eq.${profile.company_id}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `client_id=eq.${profile.company_id}` }, (e) => {
+        const l = e.new;
+        const msg = { assigned: 'Truck assigned', in_transit: 'Truck on the way', delivered: 'Delivery note ready to approve' }[l?.status];
+        if (msg) alertUser(`${l.status}-${l.id}`, msg, `${l.pickup_name} to ${l.drop_name}`);
+        refresh();
+      })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [refresh, profile.id, profile.company_id]);

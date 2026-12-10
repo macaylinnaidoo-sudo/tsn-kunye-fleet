@@ -3,6 +3,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { supabase, uploadPhoto, C } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { takePhoto } from './Check';
+import { VoiceRecorder, uploadVoice, voiceSupported } from '../components/VoiceNote';
 
 const KINDS = ['Breakdown', 'Accident', 'Delay', 'Load damage', 'Road closure', 'Roadblock'];
 
@@ -10,6 +11,7 @@ export default function Issue({ uid, job, pos, go }) {
   const [kind, setKind] = useState('');
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState(null);
+  const [voice, setVoice] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -19,7 +21,10 @@ export default function Issue({ uid, job, pos, go }) {
     setBusy(true);
     try {
       const photo_path = photo ? await uploadPhoto(uid, photo, 'issue') : null;
-      const { error } = await supabase.from('issues').insert({ driver_id: uid, load_id: job?.id ?? null, kind, note: note.trim() || null, photo_path, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
+      const voice_path = voice ? await uploadVoice(uid, voice, 'issue-voice') : null;
+      const row = { driver_id: uid, load_id: job?.id ?? null, kind, note: note.trim() || null, photo_path, lat: pos?.lat ?? null, lng: pos?.lng ?? null };
+      if (voice_path) row.voice_path = voice_path;
+      const { error } = await supabase.from('issues').insert(row);
       if (error) throw error;
       setSent(true);
     } catch {
@@ -32,7 +37,7 @@ export default function Issue({ uid, job, pos, go }) {
       <>
         <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
           <H style={{ color: C.ok }}>Report sent</H>
-          <Text style={{ fontSize: 17, color: C.ok }}>Your control room has it, with your location{photo ? ' and photo' : ''}.</Text>
+          <Text style={{ fontSize: 17, color: C.ok }}>Your control room has it, with your location{photo ? ', photo' : ''}{voice ? ', voice note' : ''}.</Text>
         </Card>
         <Btn title="Back" onPress={() => go(job ? 'job' : 'home')} />
       </>
@@ -52,6 +57,7 @@ export default function Issue({ uid, job, pos, go }) {
         ))}
       </View>
       <Field label="Anything to add (optional)" value={note} onChangeText={setNote} multiline />
+      {voiceSupported && <VoiceRecorder value={voice} onChange={setVoice} />}
       <Btn title={photo ? 'Photo added' : 'Add a photo'} kind="secondary" onPress={async () => setPhoto(await takePhoto())} />
       <L>In danger? Call 112 from any phone, or 10111 for the police.</L>
       <ErrorText text={err} />

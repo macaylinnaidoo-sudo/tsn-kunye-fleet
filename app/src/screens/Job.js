@@ -9,8 +9,10 @@ const STAGE = {
 };
 
 function waze(lat, lng) {
-  const url = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
-  Linking.openURL(url);
+  Linking.openURL(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`);
+}
+function gmaps(lat, lng) {
+  Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`);
 }
 
 export default function Job({ job, pos, refresh, go }) {
@@ -66,6 +68,7 @@ export default function Job({ job, pos, refresh, go }) {
 
       {job.status === 'assigned' && (<>
         <Btn title="Navigate in Waze" onPress={() => waze(job.pickup_lat, job.pickup_lng)} />
+        <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(job.pickup_lat, job.pickup_lng)} />
         <Btn title="I've arrived at pickup" kind="secondary" busy={busy} onPress={() => move('at_pickup', 'arrived_pickup')} />
         <L>Arrival is also logged by itself when you reach the site.</L>
       </>)}
@@ -74,6 +77,7 @@ export default function Job({ job, pos, refresh, go }) {
       </>)}
       {job.status === 'in_transit' && (<>
         <Btn title="Navigate in Waze" onPress={() => waze(job.drop_lat, job.drop_lng)} />
+        <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(job.drop_lat, job.drop_lng)} />
         <Btn title="I've arrived at drop-off" kind="secondary" busy={busy} onPress={() => move('at_drop', 'arrived_drop')} />
       </>)}
       {job.status === 'at_drop' && <Btn title="Capture POD" onPress={() => go('pod')} />}

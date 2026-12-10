@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
@@ -125,7 +125,13 @@ export function hms(secs) {
 export function timeOf(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+  const t = d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(new Date())) / 86400000);
+  if (diff === 0) return t;
+  if (diff === 1) return `tomorrow ${t}`;
+  if (diff === -1) return `yesterday ${t}`;
+  return `${d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} ${t}`;
 }
 
 // Uploads a picked photo (base64) to the private photos bucket under the user's folder.
@@ -180,3 +186,13 @@ export const CARD_GLASS = Platform.OS === 'web'
   ? { backgroundColor: C.card, backgroundImage: 'linear-gradient(145deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.35) 55%, rgba(255,255,255,0.55) 100%)',
       backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }
   : { backgroundColor: 'rgba(255, 255, 255, 0.85)' };
+
+// Alert.alert does nothing in react-native-web, so use the browser's own dialogs there.
+export function notify(title, message) {
+  if (Platform.OS === 'web') window.alert(message ? `${title}\n\n${message}` : title);
+  else Alert.alert(title, message);
+}
+export function confirmAction(title, message, okText, onOk) {
+  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onOk(); return; }
+  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: okText, style: 'destructive', onPress: onOk }]);
+}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C } from './src/lib';
+import { supabase, C, toE164 } from './src/lib';
+import { Tabs } from './src/components/common';
 import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -57,6 +58,17 @@ export function Shell({ children, wide }) {
 }
 
 function Login() {
+  const [mode, setMode] = useState('phone');
+  return (
+    <>
+      <H>Welcome</H>
+      <Tabs value={mode} onChange={setMode} tabs={[['phone', 'Driver: cell number'], ['email', 'Email and password']]} />
+      {mode === 'phone' ? <PhoneLogin /> : <EmailLogin />}
+    </>
+  );
+}
+
+function EmailLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
@@ -71,12 +83,61 @@ function Login() {
   }
   return (
     <>
-      <H>Welcome</H>
-      <L>Sign in with the details your admin gave you.</L>
+      <L>Control room, clients and admins: sign in with the details your admin gave you.</L>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />
+    </>
+  );
+}
+
+function PhoneLogin() {
+  const [phone, setPhone] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    setErr('');
+    const e164 = toE164(phone);
+    if (e164.length < 11) return setErr('Enter the cell number your control room registered for you.');
+    setBusy(true);
+    // shouldCreateUser: false, so only numbers an admin has added can sign in.
+    const { error } = await supabase.auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: false } });
+    setBusy(false);
+    if (error) return setErr('We could not send a code to that number. Check it, or ask your control room to add you.');
+    setSentTo(e164); setCode('');
+  }
+
+  async function verify() {
+    setErr('');
+    if (code.trim().length < 6) return setErr('Enter the 6-digit code from the SMS.');
+    setBusy(true);
+    const { error } = await supabase.auth.verifyOtp({ phone: sentTo, token: code.trim(), type: 'sms' });
+    setBusy(false);
+    if (error) setErr('That code did not work. Check it, or send a new one.');
+  }
+
+  if (!sentTo) {
+    return (
+      <>
+        <L>Drivers: enter your cell number and we will SMS you a code.</L>
+        <Field label="Cell number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="082 123 4567" onSubmitEditing={send} />
+        <ErrorText text={err} />
+        <Btn title="Send me a code" onPress={send} busy={busy} />
+      </>
+    );
+  }
+  return (
+    <>
+      <L>We sent a code to {sentTo}.</L>
+      <Field label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} onSubmitEditing={verify} />
+      <ErrorText text={err} />
+      <Btn title="Sign in" onPress={verify} busy={busy} />
+      <Btn title="Send a new code" kind="ghost" onPress={send} disabled={busy} />
+      <Btn title="Use a different number" kind="ghost" onPress={() => { setSentTo(''); setErr(''); }} />
     </>
   );
 }

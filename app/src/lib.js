@@ -51,3 +51,14 @@ export async function uploadPhoto(userId, asset, label) {
   if (error) throw error;
   return path;
 }
+
+// Turns a South African cell number (082 123 4567, 27821234567, +27 82 123 4567) into +27821234567.
+// Numbers that already start with + and another country code are kept as typed, without spaces.
+export function toE164(raw) {
+  const s = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (!s) return '';
+  if (s.startsWith('+')) return s;
+  if (s.startsWith('27')) return `+${s}`;
+  if (s.startsWith('0')) return `+27${s.slice(1)}`;
+  return `+27${s}`;
+}

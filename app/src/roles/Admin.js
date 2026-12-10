@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, C } from '../lib';
+import { supabase, C, toE164 } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
@@ -66,12 +66,15 @@ function Users() {
 
   async function create() {
     setErr('');
-    if (!f.full_name.trim() || !f.email.includes('@')) return setErr('Enter a name and a valid email.');
+    if (!f.full_name.trim()) return setErr('Enter their name.');
+    if (f.role === 'driver' && !f.email.trim()) {
+      if (toE164(f.phone).length < 11) return setErr('Enter the driver\'s cell number. They sign in with an SMS code.');
+    } else if (!f.email.includes('@')) return setErr('Enter a valid email.');
     if (f.role !== 'admin' && !f.company_id) return setErr('Choose the company this person belongs to.');
     setBusy(true);
     try {
       const r = await call({ action: 'create', ...f });
-      setIssued({ email: r.email, password: r.password, name: f.full_name });
+      setIssued({ email: r.email, password: r.password, phone: r.phone, name: f.full_name });
       setF({ full_name: '', email: '', phone: '', role: 'driver', company_id: null });
       setAdding(false); refresh();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -89,8 +92,12 @@ function Users() {
         <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>Login ready for {issued.name}</Text>
           {issued.email ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Email: {issued.email}</Text> : null}
-          <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
-          <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to them yourself, privately.</Text>
+          {issued.password ? (<>
+            <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
+            <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to them yourself, privately.</Text>
+          </>) : (
+            <Text style={{ fontSize: 16, color: C.ok }}>Cell number: {issued.phone}. They open the app, choose "Driver: cell number" and sign in with the SMS code.</Text>
+          )}
           <Btn title="Done" kind="secondary" onPress={() => setIssued(null)} />
         </Card>
       )}
@@ -98,10 +105,14 @@ function Users() {
       {adding && (
         <Card style={{ gap: 12 }}>
           <L>What they will see</L>
-          <Choice items={ROLES} value={f.role} onChange={(role) => setF((x) => ({ ...x, role, company_id: null }))} />
+          <Choice items={ROLES} value={f.role} onChange={(role) => setF((x) => ({ ...x, role, company_id: null, email: role === 'driver' ? '' : x.email }))} />
           <Field label="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} />
+          {f.role === 'driver' ? (<>
+            <Field label="Cell number (their login, SMS code)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" placeholder="082 123 4567" />
+          </>) : (<>
           <Field label="Email (their login)" value={f.email} onChangeText={(v) => setF((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
           <Field label="Cell number (optional)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />
+          </>)}
           {f.role !== 'admin' && (<>
             <L>{f.role === 'client' ? 'Client company' : 'Transporter company'}</L>
             <Choice items={companies.filter((c) => c.kind === companyKinds).map((c) => [c.id, c.name])} value={f.company_id} onChange={(company_id) => setF((x) => ({ ...x, company_id }))} />
@@ -120,7 +131,9 @@ function Users() {
             <L>{ROLES.find((r) => r[0] === p.role)?.[1]} · {p.companies?.name ?? 'TSN Kunye'}{p.phone ? ` · ${p.phone}` : ''}</L>
           </View>
           {!p.popia_consent_at && <Pill text="Not signed in yet" tone="mut" />}
-          <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />
+          {p.role === 'driver' && p.phone
+            ? <Pill text="Signs in by SMS code" tone="mut" />
+            : <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />}
         </Card>
       ))}
     </View>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, hms } from '../lib';
+import { rand } from './RateCards';
 import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
@@ -102,6 +103,10 @@ export default function LoadDetail({ id, profile, onBack }) {
       </View>
       <L>{[load.ref, load.po_number, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? `pickup ${timeOf(load.pickup_at)}` : null].filter(Boolean).join(' · ')}</L>
       <L>Client: {load.client?.name ?? 'None'} · Transporter: {load.transporter?.name}</L>
+      {profile?.role !== 'driver' && (load.quoted_price != null || load.distance_km != null) && (
+        <L>{[load.distance_km != null ? `${Number(load.distance_km).toLocaleString('en-ZA')} km` : null,
+          load.quoted_price != null ? `${rand(load.quoted_price)} excl. VAT (${load.price_note === 'Agreed price' ? 'agreed price' : load.price_note === 'Your agreed rate' ? 'client rate' : 'standard rate'})` : 'Price to be confirmed'].filter(Boolean).join(' · ')}</L>
+      )}
 
       {loc && ['assigned', 'at_pickup', 'in_transit', 'at_drop'].includes(load.status) && (
         <FleetMap height={260} points={[{ key: 'd', lat: loc.lat, lng: loc.lng, title: `${load.driver?.full_name ?? 'Driver'}${load.trucks?.reg ? `, ${load.trucks.reg}` : ''}`, subtitle: `Updated ${ago(loc.updated_at)}` }]} />

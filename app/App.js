@@ -9,6 +9,7 @@ import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
 import HelpChat from './src/components/HelpChat';
 import BrandEditor from './src/components/BrandEditor';
+import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
 
@@ -396,6 +397,7 @@ function Account({ profile, email, onClose }) {
         <Btn title="Change password" onPress={change} busy={busy} />
       </Card>
       <Card><Permissions role={profile.role} /></Card>
+      {profile.role === 'dispatcher' && profile.companies?.id ? <Card><RateCards company={profile.companies} /></Card> : null}
       {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
       <Btn title="Back" kind="secondary" onPress={onClose} />
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />

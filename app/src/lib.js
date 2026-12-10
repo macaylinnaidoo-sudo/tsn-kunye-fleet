@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
@@ -9,12 +10,18 @@ export const supabase = createClient(
   { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } }
 );
 
+// iOS 27 style (Liquid Glass, grouped backgrounds, capsule controls) in TSN Kunye brand colours.
 export const C = {
-  red: '#fe0000',
-  ink: '#2a2e3a',
-  mut: '#5B6472',
-  card: '#F6F7F9',
-  line: '#E5E8EC',
+  red: '#fe0000',          // TSN Red: tint for buttons, links, selection
+  redDark: '#e8223b',
+  redSoft: 'rgba(254, 0, 0, 0.08)',
+  ink: '#2a2e3a',          // TSN Charcoal: primary text
+  mut: '#6b7280',          // secondary text
+  bg: '#f2f2f7',           // iOS grouped background
+  card: '#ffffff',         // grouped cell / card
+  fill: 'rgba(118, 118, 128, 0.12)', // iOS tertiary fill: inputs, segmented control track
+  line: 'rgba(60, 60, 67, 0.14)',    // hairline separator
+  glass: 'rgba(255, 255, 255, 0.72)',
   white: '#ffffff',
   ok: '#166534', okb: '#E3F5EA',
   warn: '#92400E', warnb: '#FFF1DB',
@@ -76,3 +83,13 @@ export const DRIVER_LOGIN = process.env.EXPO_PUBLIC_DRIVER_LOGIN === 'sms' ? 'sm
 export function driverEmail(e164) {
   return `${e164.replace(/^\+/, '')}@drivers.tsnkunye.co.za`;
 }
+
+// System font on every platform (San Francisco on Apple devices).
+export const FONT = Platform.OS === 'web' ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif' : undefined;
+// Frosted glass on the web build; native iOS gets the translucent colour.
+export const GLASS = Platform.OS === 'web'
+  ? { backgroundColor: C.glass, backdropFilter: 'saturate(180%) blur(20px)', WebkitBackdropFilter: 'saturate(180%) blur(20px)' }
+  : { backgroundColor: C.glass };
+export const SHADOW = Platform.OS === 'web'
+  ? { boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)' }
+  : { shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 };

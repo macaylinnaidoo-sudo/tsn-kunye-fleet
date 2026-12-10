@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
+import { supabase, C, GLASS, FONT, SHADOW, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
 import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -49,11 +49,13 @@ export default function App() {
 
 export function Shell({ children, wide }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.white }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
+      <View style={[styles.bar, GLASS]}>
+        <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
+      </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.wrap, { maxWidth: wide ? 1100 : 640 }]} keyboardShouldPersistTaps="handled">
-          <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -62,10 +64,10 @@ export function Shell({ children, wide }) {
 }
 
 const ROLES = [
-  ['driver', 'Driver'],
-  ['dispatcher', 'Control room'],
-  ['client', 'Client'],
-  ['admin', 'Admin'],
+  ['driver', 'Driver', 'Cell number and password'],
+  ['dispatcher', 'Control room', 'Dispatch and live map'],
+  ['client', 'Client', 'Book loads and approve PODs'],
+  ['admin', 'Admin', 'Users, companies and trucks'],
 ];
 const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
 let chosenRole = null;
@@ -78,9 +80,18 @@ function Login() {
       <>
         <H>Welcome</H>
         <L>Who are you signing in as?</L>
-        {ROLES.map(([k, name]) => (
-          <Btn key={k} title={name} kind="secondary" onPress={() => pick(k)} />
-        ))}
+        <View style={styles.list}>
+          {ROLES.map(([k, name, sub], i) => (
+            <Pressable key={k} accessibilityRole="button" onPress={() => pick(k)}
+              style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { backgroundColor: C.fill }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{name}</Text>
+                <Text style={styles.rowSub}>{sub}</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          ))}
+        </View>
       </>
     );
   }
@@ -223,6 +234,13 @@ function Consent({ uid, onDone }) {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingBottom: 48, width: '100%', alignSelf: 'center' },
-  logo: { width: 210, height: 36, marginBottom: 4 },
-  li: { fontSize: 17, color: C.ink }
+  bar: { paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
+  logo: { width: 180, height: 32 },
+  li: { fontSize: 17, color: C.ink, fontFamily: FONT },
+  list: { backgroundColor: C.card, borderRadius: 24, overflow: 'hidden', ...SHADOW },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 18, paddingVertical: 10, gap: 12 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  rowTitle: { fontSize: 17, fontWeight: '600', color: C.ink, fontFamily: FONT },
+  rowSub: { fontSize: 14, color: C.mut, marginTop: 2, fontFamily: FONT },
+  chev: { fontSize: 26, color: 'rgba(60, 60, 67, 0.3)', fontWeight: '300' }
 });

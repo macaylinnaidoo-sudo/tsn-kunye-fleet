@@ -13,7 +13,7 @@ export default function FleetMap({ points, height = 360 }) {
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox.join(',')}&layer=mapnik${marker}`;
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ height, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+      <View style={{ height, borderRadius: 24, overflow: 'hidden' }}>
         <iframe title="Map" src={src} style={{ border: 0, width: '100%', height: '100%' }} />
       </View>
       {valid.map((p) => (

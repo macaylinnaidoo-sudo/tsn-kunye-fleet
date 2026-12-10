@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { supabase, C, timeOf } from '../lib';
+import { supabase, C, timeOf, FONT, SHADOW } from '../lib';
 import { Pill } from '../ui';
 
 export const STATUS = {
@@ -15,13 +15,14 @@ export function StatusPill({ status }) {
 }
 
 export function Tabs({ tabs, value, onChange }) {
+  // iOS segmented control: grey capsule track, white selected segment.
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2, padding: 3, borderRadius: 999, backgroundColor: C.fill, alignSelf: 'flex-start' }}>
       {tabs.map(([k, label, badge]) => (
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center', borderWidth: 1,
-            borderColor: value === k ? C.ink : C.line, backgroundColor: value === k ? C.ink : C.white }}>
-          <Text style={{ fontSize: 16, fontWeight: '700', color: value === k ? C.white : C.ink }}>{label}{badge ? `  ${badge}` : ''}</Text>
+          style={[{ minHeight: 38, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center',
+            backgroundColor: value === k ? C.white : 'transparent' }, value === k && SHADOW]}>
+          <Text style={{ fontSize: 15, fontWeight: value === k ? '600' : '500', color: C.ink, fontFamily: FONT }}>{label}{badge ? `  ${badge}` : ''}</Text>
         </Pressable>
       ))}
     </View>
@@ -31,7 +32,7 @@ export function Tabs({ tabs, value, onChange }) {
 export function LoadRow({ load, onPress }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
-      style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 16, gap: 6 }}>
+      style={{ backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 6, ...SHADOW }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
         <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{load.pickup_name} to {load.drop_name}</Text>
         <StatusPill status={load.status} />
@@ -52,8 +53,8 @@ export function Photo({ path, size = 96 }) {
     supabase.storage.from('photos').createSignedUrl(path, 3600).then(({ data }) => on && setUrl(data?.signedUrl ?? null));
     return () => { on = false; };
   }, [path]);
-  if (!url) return <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.card }} />;
-  return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.card }} accessibilityLabel="Photo" />;
+  if (!url) return <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.fill }} />;
+  return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.fill }} accessibilityLabel="Photo" />;
 }
 
 export function ago(iso) {

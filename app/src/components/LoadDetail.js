@@ -170,7 +170,7 @@ export default function LoadDetail({ id, profile, onBack }) {
 function Chip({ on, text, onPress }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.red : C.line, backgroundColor: on ? '#FFF0F0' : C.white }}>
+      style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.red : C.line, backgroundColor: on ? C.redSoft : C.white }}>
       <Text style={{ fontWeight: '700', color: on ? C.red : C.ink }}>{text}</Text>
     </Pressable>
   );

@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { C } from './lib';
+import { C, FONT, GLASS, SHADOW } from './lib';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, busy }) {
   const s = kind === 'primary' ? styles.pri : kind === 'danger' ? styles.danger : kind === 'ghost' ? styles.ghost : styles.sec;
@@ -28,7 +28,7 @@ export function Field({ label, ...props }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.l}>{label}</Text>
-      <TextInput placeholderTextColor="#98A1AE" style={styles.input} {...props} />
+      <TextInput placeholderTextColor="rgba(60, 60, 67, 0.3)" style={styles.input} {...props} />
     </View>
   );
 }
@@ -45,17 +45,17 @@ export function ErrorText({ text }) {
 }
 
 const styles = StyleSheet.create({
-  btn: { minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  pri: { backgroundColor: C.red },
-  danger: { backgroundColor: '#D93A3F' },
-  sec: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line },
-  ghost: { backgroundColor: 'transparent', minHeight: 48 },
-  priText: { color: C.white, fontSize: 18, fontWeight: '700' },
-  secText: { color: C.ink, fontSize: 18, fontWeight: '600' },
-  ghostText: { color: C.mut, fontSize: 17, fontWeight: '600' },
-  card: { backgroundColor: C.card, borderRadius: 18, padding: 18, gap: 8, borderWidth: 1, borderColor: C.line },
-  h: { fontSize: 26, fontWeight: '700', color: C.ink },
-  l: { fontSize: 15, color: C.mut },
-  input: { minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, fontSize: 17, color: C.ink, backgroundColor: C.white },
-  pill: { fontSize: 14, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start' }
+  btn: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  pri: { backgroundColor: C.red, ...SHADOW },
+  danger: { backgroundColor: C.redDark },
+  sec: { ...GLASS, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line, ...SHADOW },
+  ghost: { backgroundColor: 'transparent', minHeight: 44 },
+  priText: { color: C.white, fontSize: 17, fontWeight: '600', fontFamily: FONT },
+  secText: { color: C.ink, fontSize: 17, fontWeight: '600', fontFamily: FONT },
+  ghostText: { color: C.red, fontSize: 17, fontWeight: '500', fontFamily: FONT },
+  card: { backgroundColor: C.card, borderRadius: 24, padding: 18, gap: 8, ...SHADOW },
+  h: { fontSize: 32, fontWeight: '700', color: C.ink, letterSpacing: -0.4, fontFamily: FONT },
+  l: { fontSize: 15, color: C.mut, fontFamily: FONT },
+  input: { minHeight: 50, borderRadius: 14, paddingHorizontal: 14, fontSize: 17, color: C.ink, backgroundColor: C.fill, fontFamily: FONT },
+  pill: { fontSize: 13, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT }
 });

@@ -8,6 +8,7 @@ import RateCards from '../components/RateCards';
 import BrandEditor from '../components/BrandEditor';
 import Fleet from '../components/Fleet';
 import FuelPrices from '../components/FuelPrices';
+import Subscribers from './Subscribers';
 
 const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 'Client'], ['admin', 'Admin']];
 
@@ -19,8 +20,9 @@ export default function Admin({ profile, Shell }) {
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
-      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} />}
+      {tab === 'subs' && <Subscribers />}
       {tab === 'users' && <Users />}
       {tab === 'companies' && <Companies profile={profile} />}
       {tab === 'diesel' && <FuelPrices />}

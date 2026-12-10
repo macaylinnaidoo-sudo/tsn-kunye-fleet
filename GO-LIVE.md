@@ -131,6 +131,32 @@ RewriteRule ^ index.html [L]
 5. Driver: clock in, do the vehicle check, open the job, navigate, arrive, capture the POD.
 6. Client: approve or dispute the delivery after the AI check.
 
+## 9. Subscriber billing and account blocking
+
+What it does: every transporter gets an EFT reference (TSNF-0001), a 90 day free trial with everything on, then Paid or the Free version. Paid accounts get an invoice on the 1st (due on the 7th) for their tier plus add-ons. Unpaid invoices move the account to warning (1 day late), restricted (8 days: no new loads or trucks) and suspended (15 days: control room locked, drivers can finish trips under way). Payment lifts it straight away. TSN admins manage it all under Admin > Subscribers.
+
+1. **Database:** run `supabase/migrations/20261212000000_subscriber_billing.sql` in the SQL editor. Existing transporters get a reference and a trial starting that day.
+2. **Bank details:** Admin > Subscribers > Billing settings and prices. Enter the bank details subscribers must pay into and check the tiers.
+3. **Billing function:** deploy `supabase/functions/billing` (Verify JWT off, like the others). Add the secret `BILLING_CRON_SECRET` (any long random text).
+4. **Hourly run** (SQL editor, once; replace the two placeholders):
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select cron.schedule('tsn-billing-hourly', '7 * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/billing',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', '<BILLING_CRON_SECRET>'),
+       body := '{"action":"run"}'::jsonb)
+   $$);
+   ```
+   Until this is set up, press "Run billing and sync now" in Subscribers.
+5. **Xero (optional at first):** without it, invoices stay in the app and you press "Record EFT received" on an invoice when the money arrives. To connect:
+   - At developer.xero.com, sign in as TSN, create a Web app. Redirect URI: `https://<project-ref>.supabase.co/functions/v1/billing`. The free Starter tier is enough (one connection: TSN's own Xero).
+   - Add secrets `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET` to the Supabase functions.
+   - In Admin > Subscribers press Connect Xero and choose TSN Kunye (Pty) Ltd.
+   - In Billing settings set the Xero income account code (for example a new "Fleet subscriptions" revenue account).
+6. **Daily routine for payments:** reconcile the bank feed in Xero each morning. Subscriber EFTs carry the TSNF reference and the invoice amount, so Xero suggests the match; accept it. Within the hour the app sees the invoice as paid and unblocks the account. If a client sends proof of payment before it clears, open their account in Subscribers and press Promise to pay (3 days).
+
 ## Known POC limits
 
 - Location sharing runs while the app is open (background tracking comes with the full build).

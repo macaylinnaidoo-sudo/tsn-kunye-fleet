@@ -11,6 +11,7 @@ import FleetMap from '../components/FleetMap';
 import Fleet from '../components/Fleet';
 import { DOC_TYPES, daysUntil } from '../components/Documents';
 import { rand } from '../components/RateCards';
+import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -159,13 +160,25 @@ export function ControlBody({ profile, bottomTabs = true }) {
 }
 
 export default function Control({ profile, Shell }) {
+  const [b, refreshBilling, setB] = useBilling();
+  const [billing, setBilling] = useState(false);
+  useEffect(() => { const t = setInterval(refreshBilling, 10 * 60 * 1000); return () => clearInterval(t); }, [refreshBilling]);
+  const locked = b && ['suspended', 'cancelled'].includes(b.status);
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
-        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {b && !locked && !billing ? <Btn title="Billing" kind="secondary" onPress={() => setBilling(true)} /> : null}
+          <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+        </View>
       </View>
-      <ControlBody profile={profile} />
+      {locked || billing
+        ? <Billing b={b} setB={setB} onBack={() => { setBilling(false); refreshBilling(); }} />
+        : (<>
+          <BillingBanner b={b} onOpen={() => setBilling(true)} />
+          <ControlBody profile={profile} />
+        </>)}
     </Shell>
   );
 }

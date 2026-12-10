@@ -32,7 +32,7 @@ export function Tabs({ tabs, value, onChange }) {
 export function LoadRow({ load, onPress }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
-      style={{ ...CARD_GLASS, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: C.line }}>
+      style={{ ...CARD_GLASS, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: C.rim, ...SHADOW }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
         <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{load.pickup_name} to {load.drop_name}</Text>
         <StatusPill status={load.status} />

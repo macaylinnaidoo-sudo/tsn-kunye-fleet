@@ -30,7 +30,7 @@ export const Field = forwardRef(function Field({ label, hint, style, ...props },
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.l}>{label}</Text>
-      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor="rgba(235, 235, 245, 0.3)"
+      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={C.ph}
         {...props}
         onFocus={(e) => { setFocus(true); props.onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
@@ -104,7 +104,7 @@ export function Stat({ value, label, tone = 'mut', onPress }) {
   const fg = { red: C.red, ok: C.ok, warn: C.warn, bad: C.bad, mut: C.ink }[tone];
   const body = (
     <>
-      <View style={[styles.statBar, { backgroundColor: tone === 'mut' ? C.line : fg }]} />
+      <View pointerEvents="none" style={[styles.statBlob, { backgroundColor: tone === 'mut' ? '#8e8e93' : fg }, Platform.OS === 'web' && { filter: 'blur(26px)' }]} />
       <Text style={[styles.statNum, { color: fg }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </>
@@ -131,26 +131,26 @@ const styles = StyleSheet.create({
   btn: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
   pri: { backgroundColor: C.red, ...GLOW },
   danger: { backgroundColor: C.redDark },
-  sec: { backgroundColor: C.fill, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.28)' },
+  sec: { ...CARD_GLASS, borderWidth: 1, borderColor: C.rim, ...SHADOW },
   ghost: { backgroundColor: 'transparent', minHeight: 44 },
   priText: { color: C.white, fontSize: 17, fontWeight: '700', fontFamily: FONT },
   secText: { color: C.ink, fontSize: 17, fontWeight: '600', fontFamily: FONT },
   ghostText: { color: C.red, fontSize: 17, fontWeight: '600', fontFamily: FONT },
-  card: { ...CARD_GLASS, borderRadius: 24, padding: 18, gap: 8, borderWidth: 1, borderColor: C.line, ...SHADOW },
+  card: { ...CARD_GLASS, borderRadius: 24, padding: 18, gap: 8, borderWidth: 1, borderColor: C.rim, ...SHADOW },
   h: { fontSize: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.6, fontFamily: FONT },
   l: { fontSize: 15, color: C.mut, fontFamily: FONT },
-  input: { outlineStyle: 'none', minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, fontFamily: FONT },
-  inputFocus: { borderColor: 'rgba(254, 0, 0, 0.6)', backgroundColor: 'rgba(255, 255, 255, 0.11)' },
+  input: { outlineStyle: 'none', minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, borderColor: C.line, fontFamily: FONT },
+  inputFocus: { borderColor: 'rgba(254, 0, 0, 0.6)', backgroundColor: C.white },
   hint: { fontSize: 13, color: C.mut, fontFamily: FONT },
   eye: { position: 'absolute', right: 6, bottom: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
   eyeText: { color: C.red, fontSize: 15, fontWeight: '700', fontFamily: FONT },
   notice: { fontSize: 15, lineHeight: 21, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, overflow: 'hidden', fontFamily: FONT },
   pill: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT },
-  stat: { ...CARD_GLASS, flexGrow: 1, flexBasis: 150, minHeight: 112, borderRadius: 22, padding: 16, gap: 4, borderWidth: 1, borderColor: C.line, overflow: 'hidden', ...SHADOW },
-  statBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
+  stat: { ...CARD_GLASS, flexGrow: 1, flexBasis: 150, minHeight: 112, borderRadius: 24, padding: 16, gap: 4, borderWidth: 1, borderColor: C.rim, overflow: 'hidden', ...SHADOW },
+  statBlob: { position: 'absolute', top: -40, right: -30, width: 120, height: 120, borderRadius: 60, opacity: 0.22 },
   statNum: { fontSize: 38, fontWeight: '800', letterSpacing: -1, fontFamily: FONT, fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 14, fontWeight: '600', color: C.mut, fontFamily: FONT },
-  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: 'rgba(254, 0, 0, 0.35)' },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: 'rgba(254, 0, 0, 0.25)' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
-  eyebrowText: { color: '#ffb3b3', fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }
+  eyebrowText: { color: C.red, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }
 });

@@ -34,7 +34,7 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "TSN Kunye Fleet",
-      "themeColor": "#0f1014",
+      "themeColor": "#f2f2f7",
       "backgroundColor": "#ffffff",
       "output": "single"
     },

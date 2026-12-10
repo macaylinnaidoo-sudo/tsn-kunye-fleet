@@ -49,20 +49,22 @@ export function passwordRules(pw) {
 export const C = {
   red: '#fe0000',          // TSN Red
   redDark: '#e8223b',
-  redSoft: 'rgba(254, 0, 0, 0.16)',
-  ink: '#f5f5f7',          // primary text
-  mut: 'rgba(235, 235, 245, 0.6)', // secondary text
-  bg: '#0f1014',           // page background
-  bg2: '#1b1d24',
-  card: 'rgba(255, 255, 255, 0.06)', // glass card
-  fill: 'rgba(255, 255, 255, 0.08)', // inputs, chips, segmented track
-  seg: 'rgba(255, 255, 255, 0.16)',  // selected segment
-  line: 'rgba(255, 255, 255, 0.12)', // hairline
-  glass: 'rgba(22, 23, 29, 0.72)',
+  redSoft: 'rgba(254, 0, 0, 0.10)',
+  ink: '#1c1c1e',          // primary text (TSN charcoal family)
+  mut: 'rgba(60, 60, 67, 0.64)', // secondary text
+  ph: 'rgba(60, 60, 67, 0.32)',  // placeholder text
+  bg: '#f2f2f7',           // page background (iOS light grouped)
+  bg2: '#ffffff',
+  card: 'rgba(255, 255, 255, 0.55)', // liquid glass card
+  fill: 'rgba(118, 118, 128, 0.10)', // inputs, chips, segmented track
+  seg: '#ffffff',                    // selected segment
+  line: 'rgba(60, 60, 67, 0.12)',    // hairline
+  rim: 'rgba(255, 255, 255, 0.9)',   // bright edge of glass
+  glass: 'rgba(255, 255, 255, 0.72)',
   white: '#ffffff',
-  ok: '#30d158', okb: 'rgba(48, 209, 88, 0.16)',
-  warn: '#ff9f0a', warnb: 'rgba(255, 159, 10, 0.16)',
-  bad: '#ff453a', badb: 'rgba(255, 69, 58, 0.16)'
+  ok: '#1f9d45', okb: 'rgba(52, 199, 89, 0.14)',
+  warn: '#c46a00', warnb: 'rgba(255, 149, 0, 0.14)',
+  bad: '#d70015', badb: 'rgba(255, 59, 48, 0.12)'
 };
 
 // Distance in metres between two points.
@@ -125,14 +127,15 @@ export function driverEmail(e164) {
 export const FONT = Platform.OS === 'web' ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif' : undefined;
 // Frosted glass on the web build; native iOS gets the translucent colour.
 export const GLASS = Platform.OS === 'web'
-  ? { backgroundColor: C.glass, backdropFilter: 'saturate(180%) blur(20px)', WebkitBackdropFilter: 'saturate(180%) blur(20px)' }
+  ? { backgroundColor: C.glass, backdropFilter: 'saturate(180%) blur(24px)', WebkitBackdropFilter: 'saturate(180%) blur(24px)' }
   : { backgroundColor: C.glass };
 export const SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 32px rgba(0,0,0,0.35)' }
-  : { shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 };
+  ? { boxShadow: '0 1px 1px rgba(255,255,255,0.9) inset, 0 -1px 1px rgba(255,255,255,0.4) inset, 0 10px 30px rgba(28,28,30,0.08), 0 2px 6px rgba(28,28,30,0.04)' }
+  : { shadowColor: '#1c1c1e', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
 export const GLOW = Platform.OS === 'web'
-  ? { boxShadow: '0 8px 28px rgba(254, 0, 0, 0.45)' }
+  ? { boxShadow: '0 8px 24px rgba(254, 0, 0, 0.30), 0 1px 0 rgba(255,255,255,0.35) inset' }
   : { shadowColor: '#fe0000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
 export const CARD_GLASS = Platform.OS === 'web'
-  ? { backgroundColor: C.card, backdropFilter: 'blur(24px) saturate(160%)', WebkitBackdropFilter: 'blur(24px) saturate(160%)' }
-  : { backgroundColor: '#1a1c22' };
+  ? { backgroundColor: C.card, backgroundImage: 'linear-gradient(145deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.35) 55%, rgba(255,255,255,0.55) 100%)',
+      backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }
+  : { backgroundColor: 'rgba(255, 255, 255, 0.85)' };

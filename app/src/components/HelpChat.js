@@ -89,7 +89,7 @@ export default function HelpChat({ role }) {
       </ScrollView>
 
       <View style={styles.inputRow}>
-        <TextInput value={text} onChangeText={setText} placeholder="Type your question" placeholderTextColor="rgba(235, 235, 245, 0.3)"
+        <TextInput value={text} onChangeText={setText} placeholder="Type your question" placeholderTextColor={C.ph}
           accessibilityLabel="Your question" style={styles.input} maxLength={1500} multiline
           onKeyPress={(e) => { if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) { e.preventDefault?.(); send(); } }} />
         <Pressable accessibilityRole="button" accessibilityLabel="Send question" onPress={() => send()} disabled={busy || !text.trim()}
@@ -119,11 +119,11 @@ const styles = StyleSheet.create({
   chipText: { color: C.ink, fontSize: 15, fontFamily: FONT },
   bubble: { maxWidth: '88%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9 },
   me: { alignSelf: 'flex-end', backgroundColor: C.red, borderBottomRightRadius: 4 },
-  bot: { alignSelf: 'flex-start', backgroundColor: C.fill, borderBottomLeftRadius: 4 },
+  bot: { alignSelf: 'flex-start', backgroundColor: C.white, borderBottomLeftRadius: 4 },
   err: { backgroundColor: C.warnb },
   msg: { color: C.ink, fontSize: 15, lineHeight: 21, fontFamily: FONT },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
-  input: { flex: 1, minHeight: 42, maxHeight: 110, color: C.ink, backgroundColor: C.fill, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: FONT, outlineStyle: 'none' },
+  input: { flex: 1, minHeight: 42, maxHeight: 110, color: C.ink, backgroundColor: C.white, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: FONT, outlineStyle: 'none' },
   send: { backgroundColor: C.red, borderRadius: 14, paddingHorizontal: 14, height: 42, justifyContent: 'center' },
   sendText: { color: C.white, fontWeight: '700', fontSize: 15, fontFamily: FONT },
   foot: { color: C.mut, fontSize: 11, textAlign: 'center', paddingHorizontal: 12, paddingVertical: 8, fontFamily: FONT }

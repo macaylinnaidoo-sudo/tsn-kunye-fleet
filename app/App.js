@@ -64,10 +64,10 @@ export function Shell({ children, wide }) {
   const helpRole = useContext(HelpRole);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Glow />
       <View style={[styles.bar, GLASS]}>
-        <Image source={require('./assets/logo-dark.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
+        <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
         {openAccount ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={8}
             style={({ pressed }) => [styles.acct, pressed && { opacity: 0.7 }]}>
@@ -90,8 +90,9 @@ function Glow() {
   const blur = Platform.OS === 'web' ? { filter: 'blur(90px)' } : { opacity: 0.5 };
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: 'rgba(254, 0, 0, 0.28)' }, blur]} />
-      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: 'rgba(232, 34, 59, 0.18)' }, blur]} />
+      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: 'rgba(254, 0, 0, 0.22)' }, blur]} />
+      <View style={[styles.orb, { top: '38%', left: '30%', width: 360, height: 360, backgroundColor: 'rgba(255, 196, 196, 0.35)' }, blur]} />
+      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: 'rgba(232, 34, 59, 0.14)' }, blur]} />
     </View>
   );
 }
@@ -466,7 +467,7 @@ const styles = StyleSheet.create({
   bar: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
   logo: { width: 180, height: 32 },
   li: { fontSize: 17, color: C.ink, fontFamily: FONT },
-  list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.line, ...SHADOW },
+  list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.rim, ...SHADOW },
   hero: { fontSize: 40, lineHeight: 44, fontWeight: '800', color: C.ink, letterSpacing: -1, fontFamily: FONT },
   orb: { position: 'absolute', borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 18, paddingVertical: 10, gap: 12 },

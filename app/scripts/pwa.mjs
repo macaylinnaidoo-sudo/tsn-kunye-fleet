@@ -17,7 +17,7 @@ if (!html.includes('apple-mobile-web-app-capable')) {
       '<meta name="mobile-web-app-capable" content="yes"/>',
       '<meta name="apple-mobile-web-app-title" content="TSN Fleet"/>',
       '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>',
-      '<style>html, body { background: #0f1014; overflow: hidden; }</style>',
+      '<style>html, body { background: #f2f2f7; overflow: hidden; }</style>',
       '</head>'
     ].join('\n'));
   writeFileSync(file, html);

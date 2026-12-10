@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Portal from './Portal';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, FONT, SHADOW, CARD_GLASS, GLASS } from '../lib';
 import { Pill } from '../ui';
@@ -31,7 +32,12 @@ export function Tabs({ tabs, value, onChange, bottom }) {
 }
 
 // Floating liquid-glass tab bar at the bottom of the screen, like iOS. One per screen.
-function BottomTabs({ tabs, value, onChange }) {
+// On the web it is portalled to <body>: the ScrollView it sits in has a transform, which would pin a fixed bar to the content instead of the screen.
+function BottomTabs(props) {
+  return <Portal><BottomBar {...props} /></Portal>;
+}
+
+function BottomBar({ tabs, value, onChange }) {
   return (
     <View accessibilityRole="tablist" style={{ position: Platform.OS === 'web' ? 'fixed' : 'absolute', left: 0, right: 0, bottom: 16, zIndex: 15, alignItems: 'center', paddingHorizontal: 12 }}
       pointerEvents="box-none">

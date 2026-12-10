@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { supabase, C } from '../lib';
+import { createElement, useEffect, useState } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { supabase, C, FONT } from '../lib';
 import { Btn, Card, ErrorText, Field, L } from '../ui';
 
 // Address search with OpenStreetMap (free, fine for pilot volumes).
@@ -60,7 +60,7 @@ export default function LoadForm({ mode, profile, onDone }) {
     let pickup_at = null;
     if (when.trim()) {
       const d = new Date(when.trim().replace(' ', 'T'));
-      if (isNaN(d)) return setErr('Write the pickup time like 2026-12-11 08:00.');
+      if (isNaN(d)) return setErr('Pick a valid pickup date and time.');
       pickup_at = d.toISOString();
     }
     setBusy(true);
@@ -100,7 +100,15 @@ export default function LoadForm({ mode, profile, onDone }) {
       <Field label="Goods" value={goods} onChangeText={setGoods} placeholder="Steel coils" />
       <Field label="Weight (tonnes)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="28" />
       <Field label="PO number (optional)" value={po} onChangeText={setPo} />
-      <Field label="Pickup time (optional)" value={when} onChangeText={setWhen} placeholder="2026-12-11 08:00" />
+      {Platform.OS === 'web' ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>Pickup time (optional)</Text>
+          {createElement('input', { type: 'datetime-local', value: when.replace(' ', 'T'), onChange: (e) => setWhen(e.target.value), 'aria-label': 'Pickup time',
+            style: { minHeight: 52, borderRadius: 16, border: `1px solid ${C.line}`, background: 'rgba(255,255,255,0.72)', padding: '0 16px', fontSize: 17, color: C.ink, fontFamily: FONT, outline: 'none', boxSizing: 'border-box', width: '100%' } })}
+        </View>
+      ) : (
+        <Field label="Pickup time (optional)" value={when} onChangeText={setWhen} placeholder="2026-12-11 08:00" />
+      )}
       <Field label="Notes for the driver (optional)" value={notes} onChangeText={setNotes} placeholder="Gate code, loading bay, PPE" />
       <ErrorText text={err} />
       <Btn title={mode === 'client' ? 'Book truck' : 'Create load'} onPress={save} busy={busy} />

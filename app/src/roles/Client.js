@@ -14,7 +14,8 @@ export default function Client({ profile, Shell }) {
   const refresh = useCallback(async () => {
     const { data } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)')
       .eq('client_id', profile.company_id).order('created_at', { ascending: false }).limit(50);
-    setLoads(data ?? []);
+    const closed = (l) => ['cancelled', 'approved', 'closed'].includes(l.status);
+    setLoads((data ?? []).sort((a, b) => closed(a) - closed(b)));
   }, [profile.company_id]);
 
   useEffect(() => {

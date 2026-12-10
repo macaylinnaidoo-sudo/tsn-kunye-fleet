@@ -100,7 +100,7 @@ export default function LoadDetail({ id, profile, onBack }) {
         <H style={{ fontSize: 22, flex: 1 }}>{load.pickup_name} to {load.drop_name}</H>
         <StatusPill status={load.status} />
       </View>
-      <L>{[load.ref, load.po_number, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? `pickup ${new Date(load.pickup_at).toLocaleString('en-ZA')}` : null].filter(Boolean).join(' · ')}</L>
+      <L>{[load.ref, load.po_number, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? `pickup ${timeOf(load.pickup_at)}` : null].filter(Boolean).join(' · ')}</L>
       <L>Client: {load.client?.name ?? 'None'} · Transporter: {load.transporter?.name}</L>
 
       {loc && ['assigned', 'at_pickup', 'in_transit', 'at_drop'].includes(load.status) && (

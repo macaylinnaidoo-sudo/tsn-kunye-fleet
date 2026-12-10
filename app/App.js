@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { supabase, C, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
-import { Tabs } from './src/components/common';
 import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -36,6 +35,11 @@ export default function App() {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
   }
 
+  if (chosenRole && chosenRole !== profile.role) {
+    return <Shell><H>Different profile</H><L>{`You picked ${ROLE_NAME[chosenRole]}, but this login is set up as ${ROLE_NAME[profile.role] ?? profile.role}.`}</L>
+      <Btn title={`Continue as ${ROLE_NAME[profile.role] ?? profile.role}`} onPress={() => { chosenRole = null; loadProfile(); }} />
+      <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; supabase.auth.signOut(); }} /></Shell>;
+  }
   const props = { uid, profile, Shell };
   if (profile.role === 'driver') return <Driver {...props} />;
   if (profile.role === 'dispatcher') return <Control {...props} />;
@@ -57,13 +61,34 @@ export function Shell({ children, wide }) {
   );
 }
 
+const ROLES = [
+  ['driver', 'Driver'],
+  ['dispatcher', 'Control room'],
+  ['client', 'Client'],
+  ['admin', 'Admin'],
+];
+const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
+let chosenRole = null;
+
 function Login() {
-  const [mode, setMode] = useState('phone');
+  const [role, setRole] = useState(null);
+  function pick(r) { chosenRole = r; setRole(r); }
+  if (!role) {
+    return (
+      <>
+        <H>Welcome</H>
+        <L>Who are you signing in as?</L>
+        {ROLES.map(([k, name]) => (
+          <Btn key={k} title={name} kind="secondary" onPress={() => pick(k)} />
+        ))}
+      </>
+    );
+  }
   return (
     <>
-      <H>Welcome</H>
-      <Tabs value={mode} onChange={setMode} tabs={[['phone', 'Driver: cell number'], ['email', 'Email and password']]} />
-      {mode === 'phone' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin />}
+      <H>Sign in: {ROLE_NAME[role]}</H>
+      {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin />}
+      <Btn title="Back: pick a different profile" kind="ghost" onPress={() => pick(null)} />
     </>
   );
 }
@@ -83,7 +108,7 @@ function EmailLogin() {
   }
   return (
     <>
-      <L>Control room, clients and admins: sign in with the details your admin gave you.</L>
+      <L>Sign in with the email and password your admin gave you.</L>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
       <ErrorText text={err} />

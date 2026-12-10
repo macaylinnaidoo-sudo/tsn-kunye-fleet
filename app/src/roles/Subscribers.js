@@ -49,7 +49,7 @@ export default function Subscribers() {
 
   const today = new Date().toISOString().slice(0, 10);
   const mrr = rows.filter((r) => r.plan === 'paid').reduce((a, r) => a + Number(r.monthly), 0);
-  const overdue = rows.reduce((a, r) => a + (r.days_overdue > 0 ? Number(r.amount_due) : 0), 0);
+  const overdue = rows.reduce((a, r) => a + Number(r.amount_overdue ?? 0), 0);
   const blocked = rows.filter((r) => ['restricted', 'suspended'].includes(r.status)).length;
   const shown = rows.filter((r) => filter === 'all' ? true
     : filter === 'overdue' ? r.days_overdue > 0
@@ -78,7 +78,7 @@ export default function Subscribers() {
                 <Pill text={st} tone={tone} />
               </View>
               <L>{r.account_ref} · {r.trucks} trucks · {rand(r.monthly)} a month{r.plan === 'trial' ? ` after trial (ends ${r.trial_ends})` : ''}</L>
-              {r.amount_due > 0 ? <L style={{ color: r.days_overdue > 0 ? C.bad : C.mut }}>{rand(r.amount_due)} due{r.days_overdue > 0 ? `, ${r.days_overdue} days overdue` : ''}</L> : null}
+              {r.amount_due > 0 ? <L style={{ color: r.days_overdue > 0 ? C.bad : C.mut }}>{rand(r.amount_due)} due{r.days_overdue > 0 ? `, ${rand(r.amount_overdue)} overdue (${r.days_overdue} days)` : ''}</L> : null}
               {r.next_follow_up ? <L>Follow up {r.next_follow_up}</L> : null}
             </Card>
           </Pressable>
@@ -196,9 +196,9 @@ function Account({ companyId, onBack }) {
           <Pill text={st} tone={tone} />
         </View>
         {b.plan === 'trial' && <L>Trial ends {b.trial_ends} ({b.trial_days_left} days). {b.wants_paid ? 'Chose Paid.' : 'Has not chosen Paid yet: moves to Free.'}</L>}
-        {b.amount_due > 0 && <L style={{ color: b.days_overdue > 0 ? C.bad : C.ink }}>{rand(b.amount_due)} due{b.days_overdue > 0 ? `, ${b.days_overdue} days overdue. Restricted from ${b.restrict_on}, suspended from ${b.suspend_on}.` : ''}</L>}
+        {b.amount_due > 0 && <L style={{ color: b.days_overdue > 0 ? C.bad : C.ink }}>{rand(b.amount_due)} due{b.days_overdue > 0 ? `, of which ${rand(b.amount_overdue)} is ${b.days_overdue} days overdue. Restricted from ${b.restrict_on}, suspended from ${b.suspend_on}.` : ''}</L>}
         {b.promise_until ? <L>Promise to pay until {when(b.promise_until)}</L> : null}
-        {b.blocking_paused_until ? <L>Blocking paused until {when(b.blocking_paused_until)}</L> : null}
+        {b.blocking_paused_until ? <L>Blocking paused to the end of {new Date(new Date(b.blocking_paused_until).getTime() - 1000).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}</L> : null}
         <L>Monthly charge now ({b.quote?.trucks} trucks, {b.quote?.tier_name} tier):</L>
         <QuoteLines quote={b.quote} />
       </Card>

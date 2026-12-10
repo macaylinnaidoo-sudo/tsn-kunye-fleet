@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import { supabase, hms, timeOf, C } from '../lib';
-import { Btn, Card, H, L, Pill } from '../ui';
+import { Btn, Card, ErrorText, H, L, Pill } from '../ui';
 
 const STAGE = {
   assigned: ['On the way to pickup', 'mut'], at_pickup: ['Waiting at pickup', 'warn'],
@@ -17,6 +17,7 @@ export default function Job({ job, pos, refresh, go }) {
   const [arrivedAt, setArrivedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -36,9 +37,10 @@ export default function Job({ job, pos, refresh, go }) {
   }
 
   async function move(status, type) {
-    setBusy(true);
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('loads').update({ status }).eq('id', job.id);
+    if (error) { setErr(error.message); setBusy(false); return; }
     await supabase.from('load_events').insert({ load_id: job.id, type, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
-    await supabase.from('loads').update({ status }).eq('id', job.id);
     await refresh();
     setBusy(false);
   }
@@ -81,6 +83,7 @@ export default function Job({ job, pos, refresh, go }) {
         <L>Drop-off</L><Text style={{ fontSize: 17, color: C.ink }}>{job.drop_name}</Text>
         {job.notes ? (<><L>Notes</L><Text style={{ fontSize: 17, color: C.ink }}>{job.notes}</Text></>) : null}
       </Card>
+      <ErrorText text={err} />
       <Btn title="Report an issue" kind="secondary" onPress={() => go('issue')} />
       <Btn title="Back" kind="ghost" onPress={() => go('home')} />
     </>

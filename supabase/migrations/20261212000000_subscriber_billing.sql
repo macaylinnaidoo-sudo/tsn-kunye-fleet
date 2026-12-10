@@ -529,7 +529,7 @@ begin
       update company_subscriptions set promise_until = now() + make_interval(days => cfg.promise_days) where company_id = c;
       insert into billing_events (company_id, kind, detail) values (c, 'promise', 'Promise to pay, restrictions lifted for ' || cfg.promise_days || ' days' || coalesce(': ' || nullif(val, ''), ''));
     when 'pause' then
-      update company_subscriptions set blocking_paused_until = (val::date + 1)::timestamptz where company_id = c;
+      update company_subscriptions set blocking_paused_until = ((val::date + 1)::timestamp at time zone 'Africa/Johannesburg') where company_id = c;
       insert into billing_events (company_id, kind, detail) values (c, 'pause', 'Blocking paused until ' || val);
     when 'resume' then
       update company_subscriptions set blocking_paused_until = null, promise_until = null where company_id = c;
@@ -598,7 +598,7 @@ end $$;
 -- Subscribers list for the TSN admin CRM.
 create or replace function public.admin_subscribers() returns table (
   company_id uuid, name text, account_ref text, plan text, status text, trucks int, monthly numeric,
-  amount_due numeric, days_overdue int, trial_ends date, next_follow_up date, billing_email text, in_xero boolean)
+  amount_due numeric, amount_overdue numeric, days_overdue int, trial_ends date, next_follow_up date, billing_email text, in_xero boolean)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if public.my_role() is distinct from 'admin' then raise exception 'Admins only'; end if;
@@ -606,6 +606,7 @@ begin
   select s.company_id, co.name, s.account_ref, public.effective_plan(s.company_id), public.billing_status(s.company_id),
     (q->>'trucks')::int, (q->>'subtotal')::numeric,
     coalesce((select sum(i.amount_due) from billing_invoices i where i.company_id = s.company_id and i.status = 'open'), 0),
+    coalesce((select sum(i.amount_due) from billing_invoices i where i.company_id = s.company_id and i.status = 'open' and i.due_date < current_date), 0),
     (select current_date - min(i.due_date) from billing_invoices i where i.company_id = s.company_id and i.status = 'open' and i.amount_due > 0 and i.due_date < current_date),
     s.trial_ends, s.next_follow_up, s.billing_email, s.xero_contact_id is not null
   from company_subscriptions s

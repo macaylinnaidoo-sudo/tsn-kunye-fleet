@@ -94,7 +94,7 @@ export function InvoiceList({ companyId, admin, onChanged }) {
         return (
           <View key={i.id} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: C.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Text style={{ flex: 1, minWidth: 160, fontSize: 16, fontWeight: '600', color: C.ink }}>{i.number ?? 'Invoice'} · {date(i.period_start)} to {date(i.period_end)}</Text>
+              <Text style={{ flex: 1, minWidth: 160, fontSize: 16, fontWeight: '600', color: C.ink }}>{i.number ?? 'Invoice (not in Xero yet)'} · {date(i.period_start)} to {date(i.period_end)}</Text>
               <Pill text={i.status === 'paid' ? 'Paid' : i.status === 'voided' ? 'Voided' : late ? 'Overdue' : 'Due ' + date(i.due_date)} tone={i.status === 'paid' ? 'ok' : late ? 'bad' : i.status === 'voided' ? 'mut' : 'warn'} />
             </View>
             <L>{rand(i.total)} incl. VAT{i.status === 'open' && i.amount_due !== i.total ? ` · ${rand(i.amount_due)} still due` : ''} · {i.truck_count} trucks · due {date(i.due_date)}</L>

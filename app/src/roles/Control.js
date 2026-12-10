@@ -8,6 +8,9 @@ import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
 import FleetMap from '../components/FleetMap';
+import Fleet from '../components/Fleet';
+import { DOC_TYPES, daysUntil } from '../components/Documents';
+import { rand } from '../components/RateCards';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -20,6 +23,9 @@ export function ControlBody({ profile, bottomTabs = true }) {
   const [issues, setIssues] = useState([]);
   const [checks, setChecks] = useState([]);
   const [today, setToday] = useState(0);
+  const [margins, setMargins] = useState({});
+  const [expiring, setExpiring] = useState([]);
+  const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
 
   const refresh = useCallback(async () => {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
@@ -32,6 +38,20 @@ export function ControlBody({ profile, bottomTabs = true }) {
       supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
     setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0);
+    // Margin per load, and documents that have expired or expire within 30 days (latest upload of each).
+    const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const [{ data: m }, { data: x }] = await Promise.all([
+      (l ?? []).length ? supabase.rpc('trip_margins', { p_loads: l.map((r) => r.id) }) : Promise.resolve({ data: [] }),
+      supabase.from('documents').select('id, doc_type, expires_on, driver_id, truck_id, created_at, driver:profiles!documents_driver_id_fkey(full_name), trucks(reg)')
+        .eq('status', 'verified').lte('expires_on', soon).order('expires_on')
+    ]);
+    setMargins(Object.fromEntries((m ?? []).map((r) => [r.load_id, r])));
+    const newest = new Map();
+    const { data: all } = (x ?? []).length
+      ? await supabase.from('documents').select('id, doc_type, driver_id, truck_id').in('status', ['verified', 'checking']).order('created_at', { ascending: false })
+      : { data: [] };
+    for (const d of all ?? []) { const k = `${d.driver_id ?? d.truck_id}-${d.doc_type}`; if (!newest.has(k)) newest.set(k, d.id); }
+    setExpiring((x ?? []).filter((d) => newest.get(`${d.driver_id ?? d.truck_id}-${d.doc_type}`) === d.id));
   }, []);
 
   useEffect(() => {
@@ -60,7 +80,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
   const faults = checks.filter((c) => c.faults > 0);
   const moving = loads.filter((l) => ['at_pickup', 'in_transit', 'at_drop'].includes(l.status)).length;
   const pods = loads.filter((l) => l.status === 'delivered').length;
-  const alerts = issues.length + faults.length;
+  const alerts = issues.length + faults.length + expiring.length;
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -70,13 +90,20 @@ export function ControlBody({ profile, bottomTabs = true }) {
         <Stat value={alerts} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
       </View>
       <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
-        ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', issues.length + faults.length || ''], ['new', 'New load']
+        ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
+        ...(myCompany ? [['fleet', 'Fleet']] : [])
       ]} />
 
       {tab === 'loads' && (
         <View style={{ gap: 10 }}>
           {waiting > 0 && <Pill text={`${waiting} waiting for a driver`} tone="warn" />}
-          {loads.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}
+          {loads.map((l) => {
+            const m = margins[l.id];
+            const extra = m?.margin != null
+              ? <Text style={{ fontSize: 14, fontWeight: '600', color: m.margin < 0 ? C.bad : (m.margin_pct ?? 0) < 10 ? C.warn : C.ok }}>Margin {rand(m.margin)}{m.margin_pct != null ? ` (${m.margin_pct}%)` : ''} · cost {rand(m.total)}</Text>
+              : null;
+            return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
+          })}
           {!loads.length && <L>No open loads. Create one under New load, or wait for a client booking.</L>}
         </View>
       )}
@@ -111,9 +138,20 @@ export function ControlBody({ profile, bottomTabs = true }) {
             {checks.map((c) => <Text key={c.id} style={{ fontSize: 15, color: C.ink }}>{timeOf(c.created_at)} · {c.profiles?.full_name} · {c.trucks?.reg ?? 'truck'} · {c.faults ? `${c.faults} fault${c.faults > 1 ? 's' : ''}` : 'passed'}</Text>)}
             {!checks.length && <L>None yet.</L>}
           </Card>
-          {!issues.length && !faults.length && <L>No open issues. Nice.</L>}
+          {expiring.map((d) => {
+            const n = daysUntil(d.expires_on);
+            return (
+              <Card key={d.id} style={{ backgroundColor: n < 0 ? C.badb : C.warnb, borderColor: 'transparent' }}>
+                <Text style={{ fontSize: 17, fontWeight: '700', color: n < 0 ? C.bad : C.warn }}>{DOC_TYPES[d.doc_type]} · {d.driver?.full_name ?? d.trucks?.reg ?? ''}</Text>
+                <Text style={{ fontSize: 15, color: n < 0 ? C.bad : C.warn }}>{n < 0 ? `Expired on ${d.expires_on}` : `Expires on ${d.expires_on}, in ${n} day${n === 1 ? '' : 's'}`}. Upload the new one under Fleet.</Text>
+              </Card>
+            );
+          })}
+          {!issues.length && !faults.length && !expiring.length && <L>No open issues. Nice.</L>}
         </View>
       )}
+
+      {tab === 'fleet' && myCompany && <Fleet company={myCompany} profile={profile} />}
 
       {tab === 'new' && <LoadForm mode="control" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
     </View>

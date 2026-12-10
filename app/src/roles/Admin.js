@@ -6,6 +6,8 @@ import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
 import RateCards from '../components/RateCards';
 import BrandEditor from '../components/BrandEditor';
+import Fleet from '../components/Fleet';
+import FuelPrices from '../components/FuelPrices';
 
 const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 'Client'], ['admin', 'Admin']];
 
@@ -17,10 +19,11 @@ export default function Admin({ profile, Shell }) {
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
-      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies']]} />
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} />}
       {tab === 'users' && <Users />}
-      {tab === 'companies' && <Companies />}
+      {tab === 'companies' && <Companies profile={profile} />}
+      {tab === 'diesel' && <FuelPrices />}
     </Shell>
   );
 }
@@ -148,10 +151,11 @@ function Users() {
   );
 }
 
-function Companies() {
+function Companies({ profile }) {
   const [companies, setCompanies] = useState([]);
   const [branding, setBranding] = useState(null);
   const [rates, setRates] = useState(null);
+  const [fleet, setFleet] = useState(null);
   const [trucks, setTrucks] = useState([]);
   const [name, setName] = useState('');
   const [kind, setKind] = useState('transporter');
@@ -212,9 +216,15 @@ function Companies() {
                 <Text style={{ color: C.redInk, fontWeight: '600' }}>{rates === c.id ? 'Close' : 'Rates'}</Text>
               </Pressable>
             )}
+            {c.kind === 'transporter' && (
+              <Pressable accessibilityRole="button" onPress={() => setFleet(fleet === c.id ? null : c.id)} hitSlop={8}>
+                <Text style={{ color: C.redInk, fontWeight: '600' }}>{fleet === c.id ? 'Close' : 'Fleet'}</Text>
+              </Pressable>
+            )}
           </View>
           <L>{c.kind === 'transporter' ? 'Transporter' : 'Client'}{c.kind === 'transporter' ? ` · trucks: ${trucks.filter((t) => t.company_id === c.id).map((t) => t.reg).join(', ') || 'none yet'}` : ''}</L>
           {rates === c.id ? <RateCards company={c} /> : null}
+          {fleet === c.id ? <Fleet company={c} profile={profile} /> : null}
           {branding === c.id ? <BrandEditor company={c} onSaved={(d) => setCompanies((all) => all.map((x) => (x.id === d.id ? { ...x, ...d } : x)))} /> : null}
         </Card>
       ))}

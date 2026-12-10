@@ -64,7 +64,7 @@ function BottomBar({ tabs, value, onChange }) {
   );
 }
 
-export function LoadRow({ load, onPress }) {
+export function LoadRow({ load, onPress, extra }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
       style={{ ...CARD_GLASS, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: C.rim, ...SHADOW }}>
@@ -76,6 +76,7 @@ export function LoadRow({ load, onPress }) {
         {[load.ref, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? timeOf(load.pickup_at) : null,
           load.driver?.full_name ? `Driver: ${load.driver.full_name}` : null].filter(Boolean).join(' · ')}
       </Text>
+      {extra}
     </Pressable>
   );
 }

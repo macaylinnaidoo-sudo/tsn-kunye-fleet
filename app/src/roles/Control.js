@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf } from '../lib';
-import { Btn, Card, H, L, Pill } from '../ui';
+import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -100,7 +100,7 @@ export default function Control({ profile, Shell }) {
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View><H>Control room</H><L>{profile.companies?.name}</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
       <ControlBody profile={profile} />

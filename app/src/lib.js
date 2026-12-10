@@ -10,22 +10,25 @@ export const supabase = createClient(
   { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } }
 );
 
-// iOS 27 style (Liquid Glass, grouped backgrounds, capsule controls) in TSN Kunye brand colours.
+// Dark iOS 27 style (Liquid Glass) matching tsnkunye.co.za: charcoal night background,
+// red glow, frosted glass cards and TSN Red capsule buttons.
 export const C = {
-  red: '#fe0000',          // TSN Red: tint for buttons, links, selection
+  red: '#fe0000',          // TSN Red
   redDark: '#e8223b',
-  redSoft: 'rgba(254, 0, 0, 0.08)',
-  ink: '#2a2e3a',          // TSN Charcoal: primary text
-  mut: '#6b7280',          // secondary text
-  bg: '#f2f2f7',           // iOS grouped background
-  card: '#ffffff',         // grouped cell / card
-  fill: 'rgba(118, 118, 128, 0.12)', // iOS tertiary fill: inputs, segmented control track
-  line: 'rgba(60, 60, 67, 0.14)',    // hairline separator
-  glass: 'rgba(255, 255, 255, 0.72)',
+  redSoft: 'rgba(254, 0, 0, 0.16)',
+  ink: '#f5f5f7',          // primary text
+  mut: 'rgba(235, 235, 245, 0.6)', // secondary text
+  bg: '#0f1014',           // page background
+  bg2: '#1b1d24',
+  card: 'rgba(255, 255, 255, 0.06)', // glass card
+  fill: 'rgba(255, 255, 255, 0.08)', // inputs, chips, segmented track
+  seg: 'rgba(255, 255, 255, 0.16)',  // selected segment
+  line: 'rgba(255, 255, 255, 0.12)', // hairline
+  glass: 'rgba(22, 23, 29, 0.72)',
   white: '#ffffff',
-  ok: '#166534', okb: '#E3F5EA',
-  warn: '#92400E', warnb: '#FFF1DB',
-  bad: '#B42318', badb: '#FDECEC'
+  ok: '#30d158', okb: 'rgba(48, 209, 88, 0.16)',
+  warn: '#ff9f0a', warnb: 'rgba(255, 159, 10, 0.16)',
+  bad: '#ff453a', badb: 'rgba(255, 69, 58, 0.16)'
 };
 
 // Distance in metres between two points.
@@ -91,5 +94,11 @@ export const GLASS = Platform.OS === 'web'
   ? { backgroundColor: C.glass, backdropFilter: 'saturate(180%) blur(20px)', WebkitBackdropFilter: 'saturate(180%) blur(20px)' }
   : { backgroundColor: C.glass };
 export const SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)' }
-  : { shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 };
+  ? { boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 32px rgba(0,0,0,0.35)' }
+  : { shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 };
+export const GLOW = Platform.OS === 'web'
+  ? { boxShadow: '0 8px 28px rgba(254, 0, 0, 0.45)' }
+  : { shadowColor: '#fe0000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
+export const CARD_GLASS = Platform.OS === 'web'
+  ? { backgroundColor: C.card, backdropFilter: 'blur(24px) saturate(160%)', WebkitBackdropFilter: 'blur(24px) saturate(160%)' }
+  : { backgroundColor: '#1a1c22' };

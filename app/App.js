@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, GLASS, FONT, SHADOW, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
-import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
+import { supabase, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
+import { Btn, ErrorText, Eyebrow, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
@@ -50,9 +50,10 @@ export default function App() {
 export function Shell({ children, wide }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
+      <Glow />
       <View style={[styles.bar, GLASS]}>
-        <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
+        <Image source={require('./assets/logo-dark.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.wrap, { maxWidth: wide ? 1100 : 640 }]} keyboardShouldPersistTaps="handled">
@@ -60,6 +61,17 @@ export function Shell({ children, wide }) {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+// Soft red light behind the content, like the hero on tsnkunye.co.za.
+function Glow() {
+  const blur = Platform.OS === 'web' ? { filter: 'blur(90px)' } : { opacity: 0.5 };
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: 'rgba(254, 0, 0, 0.28)' }, blur]} />
+      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: 'rgba(232, 34, 59, 0.18)' }, blur]} />
+    </View>
   );
 }
 
@@ -78,7 +90,11 @@ function Login() {
   if (!role) {
     return (
       <>
-        <H>Welcome</H>
+        <Eyebrow text="FLEET · LIVE LOADS · POD" />
+        <View>
+          <Text style={styles.hero}>Bridging the gap</Text>
+          <Text style={[styles.hero, { color: C.red }]}>on every load.</Text>
+        </View>
         <L>Who are you signing in as?</L>
         <View style={styles.list}>
           {ROLES.map(([k, name, sub], i) => (
@@ -97,7 +113,8 @@ function Login() {
   }
   return (
     <>
-      <H>Sign in: {ROLE_NAME[role]}</H>
+      <Eyebrow text={ROLE_NAME[role].toUpperCase()} />
+      <H>Sign in</H>
       {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin />}
       <Btn title="Back: pick a different profile" kind="ghost" onPress={() => pick(null)} />
     </>
@@ -234,13 +251,15 @@ function Consent({ uid, onDone }) {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingBottom: 48, width: '100%', alignSelf: 'center' },
-  bar: { paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
+  bar: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
   logo: { width: 180, height: 32 },
   li: { fontSize: 17, color: C.ink, fontFamily: FONT },
-  list: { backgroundColor: C.card, borderRadius: 24, overflow: 'hidden', ...SHADOW },
+  list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.line, ...SHADOW },
+  hero: { fontSize: 40, lineHeight: 44, fontWeight: '800', color: C.ink, letterSpacing: -1, fontFamily: FONT },
+  orb: { position: 'absolute', borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 18, paddingVertical: 10, gap: 12 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   rowTitle: { fontSize: 17, fontWeight: '600', color: C.ink, fontFamily: FONT },
   rowSub: { fontSize: 14, color: C.mut, marginTop: 2, fontFamily: FONT },
-  chev: { fontSize: 26, color: 'rgba(60, 60, 67, 0.3)', fontWeight: '300' }
+  chev: { fontSize: 26, color: C.red, fontWeight: '400' }
 });

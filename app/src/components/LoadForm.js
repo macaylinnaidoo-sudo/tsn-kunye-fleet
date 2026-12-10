@@ -88,7 +88,7 @@ export default function LoadForm({ mode, profile, onDone }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {companies.map((c) => (
             <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: other === c.id }} onPress={() => setOther(c.id)}
-              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: other === c.id ? C.red : C.line, backgroundColor: other === c.id ? C.redSoft : C.white }}>
+              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: other === c.id ? C.red : C.line, backgroundColor: other === c.id ? C.redSoft : C.fill }}>
               <Text style={{ fontWeight: '700', color: other === c.id ? C.red : C.ink }}>{c.name}</Text>
             </Pressable>
           ))}

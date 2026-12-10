@@ -46,7 +46,7 @@ export default function Issue({ uid, job, pos, go }) {
         {KINDS.map((k) => (
           <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: kind === k }} onPress={() => { setKind(k); setErr(''); }}
             style={{ width: '47%', minHeight: 60, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
-              borderColor: kind === k ? C.red : C.line, backgroundColor: kind === k ? C.redSoft : C.white }}>
+              borderColor: kind === k ? C.red : C.line, backgroundColor: kind === k ? C.redSoft : C.fill }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: kind === k ? C.red : C.ink }}>{k}</Text>
           </Pressable>
         ))}

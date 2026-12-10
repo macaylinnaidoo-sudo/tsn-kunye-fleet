@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { C, FONT, GLASS, SHADOW } from './lib';
+import { C, FONT, GLASS, SHADOW, GLOW, CARD_GLASS } from './lib';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, busy }) {
   const s = kind === 'primary' ? styles.pri : kind === 'danger' ? styles.danger : kind === 'ghost' ? styles.ghost : styles.sec;
@@ -28,7 +28,7 @@ export function Field({ label, ...props }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.l}>{label}</Text>
-      <TextInput placeholderTextColor="rgba(60, 60, 67, 0.3)" style={styles.input} {...props} />
+      <TextInput placeholderTextColor="rgba(235, 235, 245, 0.3)" style={styles.input} {...props} />
     </View>
   );
 }
@@ -44,18 +44,31 @@ export function ErrorText({ text }) {
   return <Text style={{ color: C.bad, fontSize: 15 }}>{text}</Text>;
 }
 
+// Small red pill label above a heading, like the website's "SOLAR EPC · BESS" tag.
+export function Eyebrow({ text }) {
+  return (
+    <View style={styles.eyebrow}>
+      <View style={styles.dot} />
+      <Text style={styles.eyebrowText}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  btn: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  pri: { backgroundColor: C.red, ...SHADOW },
+  btn: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  pri: { backgroundColor: C.red, ...GLOW },
   danger: { backgroundColor: C.redDark },
-  sec: { ...GLASS, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line, ...SHADOW },
+  sec: { backgroundColor: C.fill, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.28)' },
   ghost: { backgroundColor: 'transparent', minHeight: 44 },
-  priText: { color: C.white, fontSize: 17, fontWeight: '600', fontFamily: FONT },
+  priText: { color: C.white, fontSize: 17, fontWeight: '700', fontFamily: FONT },
   secText: { color: C.ink, fontSize: 17, fontWeight: '600', fontFamily: FONT },
-  ghostText: { color: C.red, fontSize: 17, fontWeight: '500', fontFamily: FONT },
-  card: { backgroundColor: C.card, borderRadius: 24, padding: 18, gap: 8, ...SHADOW },
-  h: { fontSize: 32, fontWeight: '700', color: C.ink, letterSpacing: -0.4, fontFamily: FONT },
+  ghostText: { color: C.red, fontSize: 17, fontWeight: '600', fontFamily: FONT },
+  card: { ...CARD_GLASS, borderRadius: 24, padding: 18, gap: 8, borderWidth: 1, borderColor: C.line, ...SHADOW },
+  h: { fontSize: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.6, fontFamily: FONT },
   l: { fontSize: 15, color: C.mut, fontFamily: FONT },
-  input: { minHeight: 50, borderRadius: 14, paddingHorizontal: 14, fontSize: 17, color: C.ink, backgroundColor: C.fill, fontFamily: FONT },
-  pill: { fontSize: 13, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT }
+  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17, color: C.ink, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, fontFamily: FONT },
+  pill: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', fontFamily: FONT },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: 'rgba(254, 0, 0, 0.35)' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
+  eyebrowText: { color: '#ffb3b3', fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }
 });

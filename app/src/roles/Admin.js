@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, toE164, isValidPhone } from '../lib';
-import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
 
@@ -12,7 +12,7 @@ export default function Admin({ profile, Shell }) {
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
       <Tabs value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies and trucks']]} />
@@ -28,7 +28,7 @@ function Choice({ items, value, onChange }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {items.map(([k, label]) => (
         <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.white }}>
+          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.fill }}>
           <Text style={{ fontWeight: '700', color: value === k ? C.red : C.ink }}>{label}</Text>
         </Pressable>
       ))}

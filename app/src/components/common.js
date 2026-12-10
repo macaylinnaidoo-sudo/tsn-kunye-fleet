@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { supabase, C, timeOf, FONT, SHADOW } from '../lib';
+import { supabase, C, timeOf, FONT, SHADOW, CARD_GLASS } from '../lib';
 import { Pill } from '../ui';
 
 export const STATUS = {
@@ -21,7 +21,7 @@ export function Tabs({ tabs, value, onChange }) {
       {tabs.map(([k, label, badge]) => (
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
           style={[{ minHeight: 38, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center',
-            backgroundColor: value === k ? C.white : 'transparent' }, value === k && SHADOW]}>
+            backgroundColor: value === k ? C.seg : 'transparent' }]}>
           <Text style={{ fontSize: 15, fontWeight: value === k ? '600' : '500', color: C.ink, fontFamily: FONT }}>{label}{badge ? `  ${badge}` : ''}</Text>
         </Pressable>
       ))}
@@ -32,7 +32,7 @@ export function Tabs({ tabs, value, onChange }) {
 export function LoadRow({ load, onPress }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
-      style={{ backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 6, ...SHADOW }}>
+      style={{ ...CARD_GLASS, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: C.line }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
         <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{load.pickup_name} to {load.drop_name}</Text>
         <StatusPill status={load.status} />

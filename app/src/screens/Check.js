@@ -76,7 +76,7 @@ export default function Check({ uid, shift, job, refresh, go }) {
               {['ok', 'fault'].map((v) => (
                 <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: ans[k] === v }} onPress={() => { setAns((a) => ({ ...a, [k]: v })); setErr(''); }}
                   style={{ minHeight: 44, minWidth: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-                    borderColor: ans[k] === v ? (v === 'ok' ? C.ok : C.bad) : C.line, backgroundColor: ans[k] === v ? (v === 'ok' ? C.okb : C.badb) : C.white }}>
+                    borderColor: ans[k] === v ? (v === 'ok' ? C.ok : C.bad) : C.line, backgroundColor: ans[k] === v ? (v === 'ok' ? C.okb : C.badb) : C.fill }}>
                   <Text style={{ fontWeight: '700', fontSize: 15, color: ans[k] === v ? (v === 'ok' ? C.ok : C.bad) : C.ink }}>{v === 'ok' ? 'OK' : 'Fault'}</Text>
                 </Pressable>
               ))}

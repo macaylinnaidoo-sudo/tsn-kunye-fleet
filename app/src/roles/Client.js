@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { supabase } from '../lib';
-import { Btn, H, L, Pill } from '../ui';
+import { Btn, H, L, Pill, Eyebrow } from '../ui';
 import { LoadRow, Tabs } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -29,7 +29,7 @@ export default function Client({ profile, Shell }) {
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="CLIENT" /><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
       {open ? (

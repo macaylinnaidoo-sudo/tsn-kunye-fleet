@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import * as Location from 'expo-location';
 import { supabase, timeOf } from '../lib';
-import { Btn, Card, H, L, Pill } from '../ui';
+import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
 
 const STAGE = { assigned: 'Next job', at_pickup: 'At pickup', in_transit: 'On the road', at_drop: 'At drop-off' };
 
@@ -41,6 +41,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
+          <Eyebrow text="DRIVER" />
           <H>{hello}, {first}</H>
           <L>{job ? `${loads.length} job${loads.length > 1 ? 's' : ''} today. ${shift ? 'You\'re on shift.' : 'Clock in when you\'re ready.'}` : 'No jobs yet. Your control room will add them.'}</L>
         </View>

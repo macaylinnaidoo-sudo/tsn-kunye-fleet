@@ -57,7 +57,7 @@ export default function Job({ job, pos, refresh, go }) {
       {(job.status === 'at_pickup' || job.status === 'at_drop') && arrivedAt && (
         <Card style={{ alignItems: 'center' }}>
           <L>Waiting since {timeOf(arrivedAt)}</L>
-          <Text style={{ fontSize: 48, fontWeight: '800', color: '#B45309', fontVariant: ['tabular-nums'] }}>{hms(waiting)}</Text>
+          <Text style={{ fontSize: 48, fontWeight: '800', color: C.warn, fontVariant: ['tabular-nums'] }}>{hms(waiting)}</Text>
           <L style={{ textAlign: 'center' }}>{waiting > free ? 'Past the free time. The extra waiting is recorded for billing.' : `Free time is ${Math.round(free / 60)} min. Your control room and the client can see this timer.`}</L>
         </Card>
       )}

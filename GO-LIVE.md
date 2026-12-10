@@ -97,16 +97,30 @@ The build runs in Expo's cloud, so no Mac is needed. EAS asks you to sign in to 
 
 Before a wider rollout, the bundle ID `za.co.tsnkunye.fleet` in `app/app.json` must be registered under your Apple account (EAS offers to do it).
 
-## 7. The website (Cloudflare Pages, free)
+## 7. The website (live at https://fleet.tsnkunye.co.za)
+
+Hosted on the existing Fairhost cPanel account for tsnkunye.co.za, subdomain `fleet`. To update it:
 
 ```
 cd app
-npx expo export -p web --output-dir dist-web
-npx wrangler login
-npx wrangler pages deploy dist-web --project-name tsn-kunye-fleet
+npm run build:web
 ```
 
-You get a link like `https://tsn-kunye-fleet.pages.dev`. The control room and clients use this on a laptop; drivers can use it too.
+Zip the contents of `dist-web` (include the hidden `.htaccess` below), upload it to the `fleet.tsnkunye.co.za` folder in cPanel File Manager, and extract it over the old files.
+
+`.htaccess` (forces https and sends every page to the app):
+
+```
+Options -Indexes
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
+```
+
+**iPhone without the App Store (free):** open the site in Safari, tap Share, then Add to Home Screen. It opens full screen with the TSN Fleet icon, like an app. This is how drivers use it during the POC.
 
 ## 8. First run
 

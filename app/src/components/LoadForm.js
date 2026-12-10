@@ -89,7 +89,7 @@ export default function LoadForm({ mode, profile, onDone }) {
           {companies.map((c) => (
             <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: other === c.id }} onPress={() => setOther(c.id)}
               style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: other === c.id ? C.red : C.line, backgroundColor: other === c.id ? C.redSoft : C.fill }}>
-              <Text style={{ fontWeight: '700', color: other === c.id ? C.red : C.ink }}>{c.name}</Text>
+              <Text style={{ fontWeight: '700', color: other === c.id ? C.redInk : C.ink }}>{c.name}</Text>
             </Pressable>
           ))}
           {!companies.length && <L>No {otherKind} companies yet. An admin adds them.</L>}

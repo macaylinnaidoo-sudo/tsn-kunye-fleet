@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules } from './src/lib';
+import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules } from './src/lib';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
 import HelpChat from './src/components/HelpChat';
+import BrandEditor from './src/components/BrandEditor';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -20,7 +21,7 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setResetting(true);
-      if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); }
+      if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
       setSession(s);
     });
     return () => sub.subscription.unsubscribe();
@@ -29,7 +30,8 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies(name, kind)').eq('id', uid).single();
+    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, brand_color, brand_logo)').eq('id', uid).single();
+    if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
@@ -66,18 +68,19 @@ export function Shell({ children, wide }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
       <Glow />
-      <View style={[styles.bar, GLASS]}>
-        <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
-        {openAccount ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={8}
-            style={({ pressed }) => [styles.acct, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.acctText}>Account</Text>
-          </Pressable>
-        ) : null}
-      </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.wrap, { maxWidth: wide ? 1100 : 640 }]} keyboardShouldPersistTaps="handled">
+          <View style={styles.top}>
+            <BrandLogo />
+            {openAccount ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={8}
+                style={({ pressed }) => [styles.acct, GLASS, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.acctText}>Account</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {children}
+          {BRAND.logo ? <Text style={styles.powered}>Powered by TSN Kunye Fleet</Text> : null}
         </ScrollView>
       </KeyboardAvoidingView>
       {helpRole ? <HelpChat role={helpRole} /> : null}
@@ -85,14 +88,25 @@ export function Shell({ children, wide }) {
   );
 }
 
+// The company's own logo when it has set one, otherwise the TSN Kunye logo.
+function BrandLogo() {
+  const [failed, setFailed] = useState(false);
+  const url = !failed && logoUrl(BRAND.logo);
+  if (url) {
+    return <Image source={{ uri: url }} onError={() => setFailed(true)} style={styles.brandLogo} resizeMode="contain"
+      accessibilityLabel={BRAND.name ? `${BRAND.name} logo` : 'Company logo'} />;
+  }
+  return <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />;
+}
+
 // Soft red light behind the content, like the hero on tsnkunye.co.za.
 function Glow() {
   const blur = Platform.OS === 'web' ? { filter: 'blur(90px)' } : { opacity: 0.5 };
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: 'rgba(254, 0, 0, 0.22)' }, blur]} />
-      <View style={[styles.orb, { top: '38%', left: '30%', width: 360, height: 360, backgroundColor: 'rgba(255, 196, 196, 0.35)' }, blur]} />
-      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: 'rgba(232, 34, 59, 0.14)' }, blur]} />
+      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: alpha(C.red, 0.22) }, blur]} />
+      <View style={[styles.orb, { top: '38%', left: '30%', width: 360, height: 360, backgroundColor: alpha(C.red, 0.08) }, blur]} />
+      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: alpha(C.redDark, 0.14) }, blur]} />
     </View>
   );
 }
@@ -116,7 +130,7 @@ function Login() {
         <Eyebrow text="FLEET · LIVE LOADS · POD" />
         <View>
           <Text style={styles.hero}>Bridging the gap</Text>
-          <Text style={[styles.hero, { color: C.red }]}>on every load.</Text>
+          <Text style={[styles.hero, { color: C.redInk }]}>on every load.</Text>
         </View>
         <L>Who are you signing in as?</L>
         <Notice text={RESET_LINK.error} tone="warn" />
@@ -376,6 +390,7 @@ function Account({ profile, email, onClose }) {
         <Notice text={ok} />
         <Btn title="Change password" onPress={change} busy={busy} />
       </Card>
+      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
       <Btn title="Back" kind="secondary" onPress={onClose} />
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />
@@ -464,8 +479,10 @@ function Consent({ uid, onDone }) {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingBottom: 96, width: '100%', alignSelf: 'center' },
-  bar: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, alignItems: 'center', zIndex: 2 },
-  logo: { width: 180, height: 32 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 4 },
+  logo: { width: 170, height: 30 },
+  brandLogo: { width: 180, height: 44 },
+  powered: { color: C.mut, fontSize: 12, textAlign: 'center', marginTop: 8, fontFamily: FONT },
   li: { fontSize: 17, color: C.ink, fontFamily: FONT },
   list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.rim, ...SHADOW },
   hero: { fontSize: 40, lineHeight: 44, fontWeight: '800', color: C.ink, letterSpacing: -1, fontFamily: FONT },
@@ -474,11 +491,11 @@ const styles = StyleSheet.create({
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   rowTitle: { fontSize: 17, fontWeight: '600', color: C.ink, fontFamily: FONT },
   rowSub: { fontSize: 14, color: C.mut, marginTop: 2, fontFamily: FONT },
-  chev: { fontSize: 26, color: C.red, fontWeight: '400' },
-  link: { color: C.red, fontSize: 15, fontWeight: '600', fontFamily: FONT },
+  chev: { fontSize: 26, color: C.redInk, fontWeight: '400' },
+  link: { color: C.redInk, fontSize: 15, fontWeight: '600', fontFamily: FONT },
   foot: { color: C.mut, fontSize: 13, textAlign: 'center', fontFamily: FONT },
-  acct: { position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' },
-  acctText: { color: C.ink, fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.fill, borderWidth: 1, borderColor: C.line, overflow: 'hidden', fontFamily: FONT },
+  acct: { borderRadius: 999, borderWidth: 1, borderColor: C.rim, paddingHorizontal: 14, paddingVertical: 8, ...SHADOW },
+  acctText: { color: C.ink, fontSize: 14, fontWeight: '600', fontFamily: FONT },
   k: { color: C.mut, fontSize: 13, fontFamily: FONT },
   v: { color: C.ink, fontSize: 17, fontWeight: '600', marginBottom: 6, fontFamily: FONT },
   cardTitle: { color: C.ink, fontSize: 20, fontWeight: '700', fontFamily: FONT }

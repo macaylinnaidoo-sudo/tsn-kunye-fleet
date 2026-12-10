@@ -82,7 +82,7 @@ export default function HelpChat({ role }) {
         ) : null}
         {msgs.map((m, i) => (
           <View key={i} style={[styles.bubble, m.role === 'user' ? styles.me : styles.bot, m.error && styles.err]}>
-            <Text style={[styles.msg, m.role === 'user' && { color: C.white }]} selectable>{m.content}</Text>
+            <Text style={[styles.msg, m.role === 'user' && { color: C.onRed }]} selectable>{m.content}</Text>
           </View>
         ))}
         {busy ? <View style={[styles.bubble, styles.bot]}><ActivityIndicator color={C.mut} /></View> : null}
@@ -105,14 +105,14 @@ export default function HelpChat({ role }) {
 const styles = StyleSheet.create({
   fab: { position: 'absolute', right: 16, bottom: 20, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: C.red, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 999 },
-  fabIcon: { color: C.red, backgroundColor: C.white, width: 22, height: 22, borderRadius: 11, textAlign: 'center', lineHeight: 22, fontWeight: '800', fontSize: 14, overflow: 'hidden', fontFamily: FONT },
-  fabText: { color: C.white, fontWeight: '700', fontSize: 16, fontFamily: FONT },
+  fabIcon: { color: C.red, backgroundColor: C.onRed, width: 22, height: 22, borderRadius: 11, textAlign: 'center', lineHeight: 22, fontWeight: '800', fontSize: 14, overflow: 'hidden', fontFamily: FONT },
+  fabText: { color: C.onRed, fontWeight: '700', fontSize: 16, fontFamily: FONT },
   panel: { position: 'absolute', right: 12, bottom: 12, left: Platform.OS === 'web' ? undefined : 12, width: Platform.OS === 'web' ? 400 : undefined,
     maxWidth: '94%', height: '78%', maxHeight: 640, zIndex: 30, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.glass, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   title: { color: C.ink, fontSize: 18, fontWeight: '700', fontFamily: FONT },
   sub: { color: C.mut, fontSize: 13, fontFamily: FONT },
-  link: { color: C.red, fontSize: 14, fontWeight: '600', fontFamily: FONT },
+  link: { color: C.redInk, fontSize: 14, fontWeight: '600', fontFamily: FONT },
   close: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' },
   closeText: { color: C.ink, fontSize: 20, lineHeight: 22, fontFamily: FONT },
   chip: { borderWidth: 1, borderColor: C.line, backgroundColor: C.fill, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
@@ -125,6 +125,6 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   input: { flex: 1, minHeight: 42, maxHeight: 110, color: C.ink, backgroundColor: C.white, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: FONT, outlineStyle: 'none' },
   send: { backgroundColor: C.red, borderRadius: 14, paddingHorizontal: 14, height: 42, justifyContent: 'center' },
-  sendText: { color: C.white, fontWeight: '700', fontSize: 15, fontFamily: FONT },
+  sendText: { color: C.onRed, fontWeight: '700', fontSize: 15, fontFamily: FONT },
   foot: { color: C.mut, fontSize: 11, textAlign: 'center', paddingHorizontal: 12, paddingVertical: 8, fontFamily: FONT }
 });

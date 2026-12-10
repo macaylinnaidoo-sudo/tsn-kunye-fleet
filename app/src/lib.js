@@ -46,10 +46,51 @@ export function passwordRules(pw) {
 
 // Dark iOS 27 style (Liquid Glass) matching tsnkunye.co.za: charcoal night background,
 // red glow, frosted glass cards and TSN Red capsule buttons.
+// ---------- Company branding (white label) ----------
+// The signed-in user's company colour and logo are cached on the device, so the
+// styles below are built with them from the first frame. Without a brand: TSN red.
+export const TSN_RED = '#fe0000';
+const BRAND_KEY = 'tsn-brand';
+const isHex = (h) => /^#[0-9a-f]{6}$/i.test(h || '');
+function readBrand() {
+  try { return (WEB && JSON.parse(window.localStorage.getItem(BRAND_KEY) || 'null')) || {}; } catch { return {}; }
+}
+export const BRAND = readBrand();
+
+export function rgbOf(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+export function hexOf([r, g, b]) { return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+export function alpha(hex, a) { const [r, g, b] = rgbOf(hex); return `rgba(${r}, ${g}, ${b}, ${a})`; }
+function luminance(hex) {
+  const [r, g, b] = rgbOf(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a, b) { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); }
+export function darken(hex, f) { return hexOf(rgbOf(hex).map((v) => v * (1 - f))); }
+// A version of the colour dark enough to read as text on white (WCAG AA, 4.5:1).
+export function inkFor(hex) { let c = hex, i = 0; while (contrast(c, '#ffffff') < 4.5 && i++ < 20) c = darken(c, 0.08); return c; }
+// White or near-black text, whichever reads better on the colour.
+export function onColor(hex) { return contrast('#ffffff', hex) >= 3 ? '#ffffff' : '#1c1c1e'; }
+export function logoUrl(path) {
+  return path ? `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/brand/${path}` : null;
+}
+// Called with the signed-in user's company (or null when signed out).
+// Returns true when the look changed and the page should reload to restyle.
+export function applyBrand(company) {
+  const next = company?.brand_color || company?.brand_logo
+    ? { color: isHex(company.brand_color) ? company.brand_color : null, logo: company.brand_logo || null, name: company.name || null }
+    : {};
+  if (JSON.stringify(next) === JSON.stringify(BRAND)) return false;
+  if (WEB) { try { if (next.color || next.logo) window.localStorage.setItem(BRAND_KEY, JSON.stringify(next)); else window.localStorage.removeItem(BRAND_KEY); } catch { /* private mode */ } }
+  return WEB;
+}
+const BRAND_COLOR = isHex(BRAND.color) ? BRAND.color : TSN_RED;
+
 export const C = {
-  red: '#fe0000',          // TSN Red
-  redDark: '#e8223b',
-  redSoft: 'rgba(254, 0, 0, 0.10)',
+  red: BRAND_COLOR,             // TSN Red, or the company's own colour (fills, buttons)
+  redInk: inkFor(BRAND_COLOR),  // the same colour, dark enough for text and links
+  onRed: onColor(BRAND_COLOR),  // text on top of the colour
+  redDark: darken(BRAND_COLOR, 0.12),
+  redSoft: alpha(BRAND_COLOR, 0.10),
   ink: '#1c1c1e',          // primary text (TSN charcoal family)
   mut: 'rgba(60, 60, 67, 0.64)', // secondary text
   ph: 'rgba(60, 60, 67, 0.32)',  // placeholder text
@@ -133,8 +174,8 @@ export const SHADOW = Platform.OS === 'web'
   ? { boxShadow: '0 1px 1px rgba(255,255,255,0.9) inset, 0 -1px 1px rgba(255,255,255,0.4) inset, 0 10px 30px rgba(28,28,30,0.08), 0 2px 6px rgba(28,28,30,0.04)' }
   : { shadowColor: '#1c1c1e', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
 export const GLOW = Platform.OS === 'web'
-  ? { boxShadow: '0 8px 24px rgba(254, 0, 0, 0.30), 0 1px 0 rgba(255,255,255,0.35) inset' }
-  : { shadowColor: '#fe0000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
+  ? { boxShadow: `0 8px 24px ${alpha(BRAND_COLOR, 0.30)}, 0 1px 0 rgba(255,255,255,0.35) inset` }
+  : { shadowColor: BRAND_COLOR, shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
 export const CARD_GLASS = Platform.OS === 'web'
   ? { backgroundColor: C.card, backgroundImage: 'linear-gradient(145deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.35) 55%, rgba(255,255,255,0.55) 100%)',
       backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }

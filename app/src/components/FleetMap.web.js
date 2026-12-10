@@ -24,7 +24,7 @@ export default function FleetMap({ points, height = 360 }) {
             <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{p.title}</Text>
             <Text style={{ fontSize: 14, color: C.mut }}>{p.subtitle}</Text>
           </View>
-          <Text style={{ fontSize: 14, color: C.red, fontWeight: '700' }}>Open map</Text>
+          <Text style={{ fontSize: 14, color: C.redInk, fontWeight: '700' }}>Open map</Text>
         </Pressable>
       ))}
       {!valid.length && <Text style={{ color: C.mut, fontSize: 15 }}>No trucks are sharing their location right now. Drivers share it while clocked in.</Text>}

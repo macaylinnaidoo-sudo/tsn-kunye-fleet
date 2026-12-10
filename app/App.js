@@ -9,6 +9,8 @@ import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
 import HelpChat from './src/components/HelpChat';
 import BrandEditor from './src/components/BrandEditor';
+import Permissions, { permsAsked } from './src/components/Permissions';
+import { registerWorker } from './src/permissions';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -16,6 +18,8 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [resetting, setResetting] = useState(RESET_LINK.opened);
   const [account, setAccount] = useState(false);
+  const [permsDone, setPermsDone] = useState(null);
+  useEffect(() => { permsAsked().then(setPermsDone); registerWorker(); }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
@@ -42,6 +46,7 @@ export default function App() {
   if (!profile) return <Shell><L>Loading your account…</L></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
   if (!profile.popia_consent_at) return <Shell><Consent uid={uid} onDone={loadProfile} /></Shell>;
+  if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
   if (profile.role !== 'admin' && !profile.company_id) {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
   }
@@ -390,6 +395,7 @@ function Account({ profile, email, onClose }) {
         <Notice text={ok} />
         <Btn title="Change password" onPress={change} busy={busy} />
       </Card>
+      <Card><Permissions role={profile.role} /></Card>
       {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
       <Btn title="Back" kind="secondary" onPress={onClose} />
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />

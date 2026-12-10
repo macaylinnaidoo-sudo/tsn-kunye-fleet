@@ -57,14 +57,22 @@ Deno.serve(async (req) => {
       // Drivers sign in with their cell number and an SMS code, so they need no email or password.
       if (role === 'driver' && !email) {
         if (!isValidPhone(phone)) return json({ error: 'Enter a valid cell number for the driver' }, 400);
-        const { data, error } = await db.auth.admin.createUser({ phone, phone_confirm: true, user_metadata: { full_name } });
+        // DRIVER_LOGIN=sms: SMS codes only. Otherwise (POC default, no SMS costs): cell number + password,
+        // using a made-up address from the number that is never emailed. The phone is stored on the account
+        // either way, so switching to SMS later needs no change to existing drivers.
+        const smsOnly = Deno.env.get('DRIVER_LOGIN') === 'sms';
+        const password = smsOnly ? undefined : tempPassword();
+        const login = smsOnly
+          ? { phone, phone_confirm: true }
+          : { phone, phone_confirm: true, email: `${phone.replace(/^\+/, '')}@drivers.tsnkunye.co.za`, email_confirm: true, password };
+        const { data, error } = await db.auth.admin.createUser({ ...login, user_metadata: { full_name } });
         if (error) return json({ error: error.message }, 400);
         const { error: profileErr } = await db.from('profiles').update({ full_name, role, company_id: body.company_id ?? null, phone }).eq('id', data.user.id);
         if (profileErr) {
           await db.auth.admin.deleteUser(data.user.id);
           return json({ error: profileErr.message }, 400);
         }
-        return json({ id: data.user.id, phone });
+        return json({ id: data.user.id, phone, password });
       }
 
       if (!email.includes('@')) return json({ error: 'Enter a valid email' }, 400);

@@ -3,7 +3,7 @@
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=... ADMIN_EMAIL=you@company node scripts/seed.mjs
 // Creates your master admin login plus one test login per profile type:
 //   control room and client sign in with email + DEMO_PASSWORD,
-//   drivers sign in with their cell number + SMS code (no email, no password).
+//   drivers sign in with their cell number + DEMO_PASSWORD (or an SMS code once SMS is switched on).
 // DRIVER_PHONES (optional, comma separated) sets the two test drivers' numbers. The defaults
 // (+27999000001 and +27999000002) are not real numbers: add them in Supabase under
 // Authentication, Sign In / Providers, Phone, "Test phone numbers and OTPs" so they sign in with a fixed code.
@@ -52,9 +52,11 @@ const people = [
 
 const ids = {};
 for (const p of people) {
+  // Drivers: cell number + DEMO_PASSWORD (the app's default, free driver login), with the phone also on the
+  // account so SMS codes work later without changes.
   const login = p.email
     ? { email: p.email, password, email_confirm: true }
-    : { phone: p.phone, phone_confirm: true };
+    : { phone: p.phone, phone_confirm: true, email: `${p.phone.slice(1)}@drivers.tsnkunye.co.za`, email_confirm: true, password };
   const { data, error } = await db.auth.admin.createUser({ ...login, user_metadata: { full_name: p.full_name } });
   if (error) throw error;
   ids[p.key] = data.user.id;

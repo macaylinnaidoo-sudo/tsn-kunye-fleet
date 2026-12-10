@@ -93,8 +93,12 @@ function Users() {
       {issued && (
         <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>Login ready for {issued.name}</Text>
-          {issued.email ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Email: {issued.email}</Text> : null}
-          {issued.password ? (<>
+          {issued.email && !issued.phone ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Email: {issued.email}</Text> : null}
+          {issued.phone && issued.password ? (<>
+            <Text style={{ fontSize: 16, color: C.ok }} selectable>Cell number: {issued.phone}</Text>
+            <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
+            <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to the driver yourself, privately. They choose "Driver: cell number" in the app.</Text>
+          </>) : issued.password ? (<>
             <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
             <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to them yourself, privately.</Text>
           </>) : (
@@ -110,7 +114,7 @@ function Users() {
           <Choice items={ROLES} value={f.role} onChange={(role) => setF((x) => ({ ...x, role, company_id: null, email: role === 'driver' ? '' : x.email }))} />
           <Field label="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} />
           {f.role === 'driver' ? (<>
-            <Field label="Cell number (their login, SMS code)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" placeholder="082 123 4567" />
+            <Field label="Cell number (their login)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" placeholder="082 123 4567" />
           </>) : (<>
           <Field label="Email (their login)" value={f.email} onChangeText={(v) => setF((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
           <Field label="Cell number (optional)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />

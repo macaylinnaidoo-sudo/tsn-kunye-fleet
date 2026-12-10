@@ -68,3 +68,11 @@ export function isValidPhone(e164) {
   if (e164.startsWith('+27')) return /^\+27\d{9}$/.test(e164);
   return /^\+[1-9]\d{7,14}$/.test(e164);
 }
+
+// POC driver login without SMS: each driver's sign-in account uses a made-up address built from their
+// cell number (never emailed), and they type their cell number and password in the app.
+// Set EXPO_PUBLIC_DRIVER_LOGIN=sms (and DRIVER_LOGIN=sms on the server) to switch to SMS codes later.
+export const DRIVER_LOGIN = process.env.EXPO_PUBLIC_DRIVER_LOGIN === 'sms' ? 'sms' : 'password';
+export function driverEmail(e164) {
+  return `${e164.replace(/^\+/, '')}@drivers.tsnkunye.co.za`;
+}

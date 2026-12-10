@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, toE164, isValidPhone } from './src/lib';
+import { supabase, C, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
 import { Tabs } from './src/components/common';
 import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
@@ -63,7 +63,7 @@ function Login() {
     <>
       <H>Welcome</H>
       <Tabs value={mode} onChange={setMode} tabs={[['phone', 'Driver: cell number'], ['email', 'Email and password']]} />
-      {mode === 'phone' ? <PhoneLogin /> : <EmailLogin />}
+      {mode === 'phone' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin />}
     </>
   );
 }
@@ -85,6 +85,32 @@ function EmailLogin() {
     <>
       <L>Control room, clients and admins: sign in with the details your admin gave you.</L>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
+      <ErrorText text={err} />
+      <Btn title="Sign in" onPress={go} busy={busy} />
+    </>
+  );
+}
+
+function PhonePasswordLogin() {
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setErr('');
+    const e164 = toE164(phone);
+    if (!isValidPhone(e164)) return setErr('Enter your full cell number, like 082 123 4567.');
+    if (!password) return setErr('Enter the password your control room gave you.');
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: driverEmail(e164), password });
+    setBusy(false);
+    if (error) setErr('That cell number and password did not match. Try again, or ask your control room.');
+  }
+  return (
+    <>
+      <L>Drivers: sign in with your cell number and the password your control room gave you.</L>
+      <Field label="Cell number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="082 123 4567" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />

@@ -4,7 +4,8 @@
 // Run after seed.mjs:
 //   SUPABASE_URL=... SUPABASE_ANON_KEY=... DEMO_PASSWORD=... TEST_OTP=123456 node scripts/e2e-check.mjs
 // Optional: ADMIN_EMAIL, ADMIN_PASSWORD (defaults to DEMO_PASSWORD), DRIVER_PHONES (same as seed.mjs).
-// TEST_OTP is the fixed code you set for the test driver numbers in Supabase (Auth, Phone, test numbers).
+// TEST_OTP: only once SMS codes are on, the fixed code set for the test driver numbers in Supabase.
+// Without it, drivers sign in with their cell number and DEMO_PASSWORD.
 //
 // It creates one load marked "Automated go-live check" and walks it from booking to approval.
 // It cancels nothing and deletes nothing, so you can open the load in the app afterwards.
@@ -14,8 +15,8 @@ const url = process.env.SUPABASE_URL;
 const anon = process.env.SUPABASE_ANON_KEY;
 const password = process.env.DEMO_PASSWORD;
 const otp = process.env.TEST_OTP;
-if (!url || !anon || !password || !otp) {
-  console.error('Set SUPABASE_URL, SUPABASE_ANON_KEY, DEMO_PASSWORD and TEST_OTP first.');
+if (!url || !anon || !password) {
+  console.error('Set SUPABASE_URL, SUPABASE_ANON_KEY and DEMO_PASSWORD first (TEST_OTP only once SMS codes are on).');
   process.exit(1);
 }
 const adminEmail = process.env.ADMIN_EMAIL || 'tristan@tsnkunye.co.za';
@@ -62,6 +63,10 @@ async function emailLogin(email, pw, label) {
 }
 async function phoneLogin(phone, label) {
   const c = client();
+  if (!otp) {
+    await must(c.auth.signInWithPassword({ email: `${phone.slice(1)}@drivers.tsnkunye.co.za`, password }), `${label} signs in with cell number and password`);
+    return c;
+  }
   await must(c.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } }), `${label} requests an SMS code`);
   await must(c.auth.verifyOtp({ phone, token: otp, type: 'sms' }), `${label} signs in with the code`);
   return c;

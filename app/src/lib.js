@@ -51,3 +51,28 @@ export async function uploadPhoto(userId, asset, label) {
   if (error) throw error;
   return path;
 }
+
+// Turns a South African cell number (082 123 4567, 27821234567, +27 (0)82 123 4567, 0027 82 123 4567)
+// into +27821234567. Numbers that start with + or 00 and another country code are kept, without spaces.
+export function toE164(raw) {
+  let s = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (!s) return '';
+  if (s.startsWith('00')) s = `+${s.slice(2)}`;
+  if (!s.startsWith('+')) s = s.startsWith('27') ? `+${s}` : `+27${s.replace(/^0/, '')}`;
+  if (s.startsWith('+270')) s = `+27${s.slice(4)}`;
+  return s;
+}
+
+// True for a complete number: +27 plus 9 digits, or any other international number of 8 to 15 digits.
+export function isValidPhone(e164) {
+  if (e164.startsWith('+27')) return /^\+27\d{9}$/.test(e164);
+  return /^\+[1-9]\d{7,14}$/.test(e164);
+}
+
+// POC driver login without SMS: each driver's sign-in account uses a made-up address built from their
+// cell number (never emailed), and they type their cell number and password in the app.
+// Set EXPO_PUBLIC_DRIVER_LOGIN=sms (and DRIVER_LOGIN=sms on the server) to switch to SMS codes later.
+export const DRIVER_LOGIN = process.env.EXPO_PUBLIC_DRIVER_LOGIN === 'sms' ? 'sms' : 'password';
+export function driverEmail(e164) {
+  return `${e164.replace(/^\+/, '')}@drivers.tsnkunye.co.za`;
+}

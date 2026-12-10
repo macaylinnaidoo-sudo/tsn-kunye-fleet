@@ -17,6 +17,16 @@ The same code runs as the iPhone app and as the website. Do these steps on a lap
 2. Open SQL Editor, paste the whole of `supabase/migrations/20261210000000_init.sql`, and run it.
 3. From Project Settings, API, copy the Project URL, the anon public key and the service role key. Keep the service role key private: it never goes into the app.
 
+## 1b. Driver sign-in (cell number, no email)
+
+Drivers have no email. For the POC they sign in with their **cell number and a password** the admin gives them. This is free: no SMS is sent. Control room, clients and admins sign in with email and password.
+
+Later, to switch drivers to 6-digit SMS codes instead (paid per SMS):
+
+1. Open an account with an SMS provider that Supabase supports (Twilio, MessageBird or Vonage; Twilio works for South African numbers).
+2. In Supabase, Authentication, Sign In / Providers, Phone: turn it on, pick the provider and paste its keys. Optionally add test numbers with a fixed code, such as `27999000001=123456`.
+3. Set the Edge Function secret `DRIVER_LOGIN=sms` and the app variable `EXPO_PUBLIC_DRIVER_LOGIN=sms`, then rebuild the app. Existing drivers keep working, because their cell number is already on their account.
+
 ## 2. Server functions (AI POD check and user admin)
 
 ```
@@ -35,7 +45,25 @@ npm install
 SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=pick-a-strong-one ADMIN_EMAIL=tristan@tsnkunye.co.za node scripts/seed.mjs
 ```
 
-This creates your admin login, a pilot transporter and client, two trucks, three demo users and one demo load. All use DEMO_PASSWORD. Delete or replace the demo users once real people are added.
+This creates your master admin login, a pilot transporter and client, two trucks, one test login per profile type and one demo load:
+
+| Profile | Login |
+| --- | --- |
+| Admin (master) | ADMIN_EMAIL + DEMO_PASSWORD |
+| Control room | dispatch@tsnfleet.demo + DEMO_PASSWORD |
+| Client | client@tsnfleet.demo + DEMO_PASSWORD |
+| Driver 1 and 2 | Cell 099 900 0001 and 099 900 0002 + DEMO_PASSWORD |
+
+Delete or replace the test users once real people are added.
+
+## 3b. Check the database captures everything
+
+```
+cd app
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_ANON_KEY=... DEMO_PASSWORD=... node scripts/e2e-check.mjs
+```
+
+This signs in as every profile type, exactly like the app, and walks one load from client booking to control room assignment, driver clock-in, vehicle check, location, pickup, drop-off, issue report, POD photo, AI check and client approval. It also checks that the security rules block a client booking in another company's name and a driver uploading into someone else's folder. Every step prints PASS or FAIL. The test load is left in place, marked "Automated go-live check".
 
 ## 4. Point the app at the database
 
@@ -82,9 +110,9 @@ You get a link like `https://tsn-kunye-fleet.pages.dev`. The control room and cl
 
 ## 8. First run
 
-1. Sign in with your admin email and DEMO_PASSWORD, and accept the privacy screen.
+1. Sign in with your admin email and DEMO_PASSWORD (Email and password tab), and accept the privacy screen.
 2. Companies and trucks: add the real pilot transporter, client and trucks.
-3. Users: add each person with their role and company. The app shows a temporary password once; send it to them yourself, privately.
+3. Users: add each person with their role and company. Drivers are added by cell number (no email). The app shows a temporary password once; send it to them yourself, privately.
 4. Control room: create a load or wait for a client booking, assign a driver and truck.
 5. Driver: clock in, do the vehicle check, open the job, navigate, arrive, capture the POD.
 6. Client: approve or dispute the delivery after the AI check.

@@ -23,16 +23,14 @@ try {
     const p = P(name);
     const { data, error } = await admin.functions.invoke('admin-users', { body: { action: 'reset', id: p.id } });
     if (error) throw new Error('reset failed for ' + name);
-    const { data: u } = await admin.auth.admin?.getUserById?.(p.id) ?? { data: null };
     const c = createClient(url, anon, opts);
-    const email = p.full_name.startsWith('SIM Driver') ? null : null;
     const login = (await admin.from('profiles').select('phone').eq('id', p.id).single()).data.phone;
     const em = name.startsWith('SIM Driver') ? `${login.slice(1)}@drivers.tsnkunye.co.za`
       : name.startsWith('SIM Dispatch') ? `sim.dispatch.${name.split(' ')[2]}@tsnfleet.demo` : `sim.client.${name.split(' ')[2]}@tsnfleet.demo`;
     await must(c.auth.signInWithPassword({ email: em, password: data.password }), `${name} signs in`);
     p.c = c; return c;
   };
-  const dM = await signIn('SIM Dispatch mzansi'), rM1 = await signIn('SIM Driver mzansi 1'), rH1 = await signIn('SIM Driver highveld 1');
+  const dM = await signIn('SIM Dispatch mzansi'), rM1 = await signIn('SIM Driver mzansi 1'), rH1 = await signIn('SIM Driver highveld 1'), rM2 = await signIn('SIM Driver mzansi 2');
   const cK = await signIn('SIM Client kyasand'), cD = await signIn('SIM Client durbanpack');
   const loads = await must(admin.from('loads').select('*').like('po_number', 'SIM-%'), 'Admin reads SIM loads');
   const byGoods = (g) => loads.find((l) => l.goods === g);
@@ -43,7 +41,7 @@ try {
   L('\n1. The 6 loopholes are closed');
   await blocked(dM.from('loads').update({ driver_id: P('SIM Driver highveld 1').id }).eq('id', l2.id), 'Control room cannot assign another transporter\'s driver');
   await blocked(rH1.from('loads').update({ status: 'approved' }).eq('id', l3.id), 'Driver cannot mark his load approved');
-  await blocked(P('SIM Driver mzansi 2') ? rM1.from('pods').update({ client_decision: 'approved' }).eq('id', pod2.id) : null, 'Driver cannot approve a POD');
+  await blocked(rM2.from('pods').update({ client_decision: 'approved' }).eq('id', pod2.id), 'Driver cannot approve his own POD');
   await blocked(cK.from('loads').update({ status: 'delivered' }).eq('id', l4.id), 'Client cannot mark a load delivered');
   await blocked(cD.from('loads').update({ transporter_id: Cn('SIM Highveld Freight') }).eq('id', l5.id), 'Client cannot move a load to another transporter');
   { const r = await cK.storage.from('photos').download(pod7.photos[0]); ok(!!r.error, 'Client cannot open another company\'s POD photo'); }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf } from '../lib';
 import { alertUser } from '../permissions';
+import { VoicePlayer } from '../components/VoiceNote';
 import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
@@ -91,6 +92,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.bad }}>{i.kind} · {i.profiles?.full_name}</Text>
               <Text style={{ fontSize: 15, color: C.bad }}>{timeOf(i.created_at)}{i.note ? ` · ${i.note}` : ''}</Text>
               {i.photo_path && <Photo path={i.photo_path} />}
+              {i.voice_path && <VoicePlayer path={i.voice_path} />}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
                 <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />

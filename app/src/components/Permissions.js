@@ -16,6 +16,7 @@ function fixText(key) {
   if (isIOS()) {
     if (key === 'notifications') return 'On your iPhone: Settings, Notifications, TSN Fleet, turn on Allow Notifications.';
     if (key === 'location') return 'On your iPhone: Settings, Privacy & Security, Location Services, Safari Websites, choose While Using the App. Then reopen TSN Fleet.';
+    if (key === 'microphone') return 'On your iPhone: Settings, Apps, Safari, Microphone, choose Allow. Then reopen TSN Fleet.';
     return 'On your iPhone: Settings, Apps, Safari, Camera, choose Allow. Then reopen TSN Fleet.';
   }
   return 'Tap the lock or settings icon next to the web address, set this permission to Allow, then reload the page.';
@@ -24,7 +25,7 @@ function unsupportedText(key) {
   if (key === 'notifications' && isIOS() && !isHomeScreenApp()) {
     return 'On iPhone, notifications only work from the home-screen app. In Safari tap Share, then Add to Home Screen, open TSN Fleet from there and allow them.';
   }
-  if (key === 'notifications') return 'Notifications come with the App Store version of the app.';
+  if (key === 'notifications' || key === 'microphone') return `${key === 'notifications' ? 'Notifications' : 'Voice notes'} come with the App Store version of the app.`;
   return 'This device or browser does not offer it.';
 }
 

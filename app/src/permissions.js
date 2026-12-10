@@ -52,6 +52,20 @@ export const PERMS = {
       return r.granted ? 'granted' : 'denied';
     }
   },
+  microphone: {
+    async status() {
+      if (WEB) return navigator.mediaDevices?.getUserMedia && window.MediaRecorder ? query('microphone') : 'unsupported';
+      return 'unsupported';
+    },
+    async request() {
+      if (!WEB) return 'unsupported';
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach((t) => t.stop());
+        return 'granted';
+      } catch (e) { return e?.name === 'NotAllowedError' ? 'denied' : 'unsupported'; }
+    }
+  },
   notifications: {
     async status() {
       if (!WEB || !('Notification' in window)) return 'unsupported';
@@ -96,7 +110,8 @@ export function permsFor(role) {
   if (role === 'driver') {
     list.unshift(
       { key: 'location', title: 'Location', why: 'Shared with your control room only while you are clocked in, so jobs update without phone calls.', required: true },
-      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note.', required: true }
+      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note.', required: true },
+      { key: 'microphone', title: 'Microphone', why: 'Voice notes to your control room when you report a problem, so you don\'t have to type while on the road.', required: false }
     );
   }
   return list;

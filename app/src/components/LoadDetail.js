@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { supabase, C, timeOf, hms } from '../lib';
+import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
+import { StatusPill, Photo, ago } from './common';
+import FleetMap from './FleetMap';
+
+const EVENT = {
+  assigned: 'Driver assigned', arrived_pickup: 'Arrived at pickup', departed_pickup: 'Left pickup',
+  arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered, POD captured', note: 'Note'
+};
+
+export default function LoadDetail({ id, profile, onBack }) {
+  const [load, setLoad] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [pod, setPod] = useState(null);
+  const [loc, setLoc] = useState(null);
+  const [drivers, setDrivers] = useState([]);
+  const [trucks, setTrucks] = useState([]);
+  const [pick, setPick] = useState({ driver: null, truck: null });
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const role = profile.role;
+  const ops = role === 'dispatcher' || role === 'admin';
+
+  const load_ = useCallback(async () => {
+    const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name)').eq('id', id).single();
+    setLoad(l);
+    const [{ data: ev }, { data: p }] = await Promise.all([
+      supabase.from('load_events').select('*').eq('load_id', id).order('at'),
+      supabase.from('pods').select('*').eq('load_id', id).maybeSingle()
+    ]);
+    setEvents(ev ?? []);
+    setPod(p ?? null);
+    if (l?.driver_id) {
+      const { data: d } = await supabase.from('driver_locations').select('*').eq('driver_id', l.driver_id).maybeSingle();
+      setLoc(d ?? null);
+    }
+    if (ops && l) {
+      const [{ data: dr }, { data: tr }] = await Promise.all([
+        supabase.from('profiles').select('id, full_name').eq('role', 'driver').eq('company_id', l.transporter_id).order('full_name'),
+        supabase.from('trucks').select('id, reg').eq('company_id', l.transporter_id).order('reg')
+      ]);
+      setDrivers(dr ?? []); setTrucks(tr ?? []);
+      setPick({ driver: l.driver_id, truck: l.truck_id });
+    }
+  }, [id, ops]);
+
+  useEffect(() => {
+    load_();
+    const ch = supabase.channel('load-' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `id=eq.${id}` }, load_)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'load_events', filter: `load_id=eq.${id}` }, load_)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pods', filter: `load_id=eq.${id}` }, load_)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [id, load_]);
+
+  if (!load) return <L>Loading…</L>;
+
+  async function assign() {
+    if (!pick.driver) return setErr('Choose a driver.');
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('loads').update({ driver_id: pick.driver, truck_id: pick.truck, status: load.status === 'requested' ? 'assigned' : load.status }).eq('id', id);
+    if (!error) await supabase.from('load_events').insert({ load_id: id, type: 'assigned', driver_id: pick.driver });
+    setBusy(false);
+    if (error) setErr(error.message); else load_();
+  }
+
+  async function decide(decision) {
+    if (decision === 'disputed' && !note.trim()) return setErr('Say what is wrong so the transporter can respond.');
+    setBusy(true); setErr('');
+    await supabase.from('pods').update({ client_decision: decision, client_note: note.trim() || null, decided_at: new Date().toISOString() }).eq('id', pod.id);
+    await supabase.from('loads').update({ status: decision === 'approved' ? 'approved' : 'disputed' }).eq('id', id);
+    setBusy(false); load_();
+  }
+
+  async function cancel() {
+    setBusy(true);
+    await supabase.from('loads').update({ status: 'cancelled' }).eq('id', id);
+    setBusy(false); load_();
+  }
+
+  // Waiting time at pickup and drop from the arrival and departure events.
+  function waited(arrive, leave) {
+    const a = events.find((e) => e.type === arrive), b = events.find((e) => e.type === leave);
+    if (!a) return null;
+    const end = b ? new Date(b.at) : (load.status === (arrive === 'arrived_pickup' ? 'at_pickup' : 'at_drop') ? new Date() : null);
+    return end ? (end - new Date(a.at)) / 1000 : null;
+  }
+  const wPick = waited('arrived_pickup', 'departed_pickup');
+  const wDrop = waited('arrived_drop', 'delivered');
+  const c = pod?.ai_check;
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Btn title="Back" kind="ghost" onPress={onBack} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <H style={{ fontSize: 22, flex: 1 }}>{load.pickup_name} to {load.drop_name}</H>
+        <StatusPill status={load.status} />
+      </View>
+      <L>{[load.ref, load.po_number, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? `pickup ${new Date(load.pickup_at).toLocaleString('en-ZA')}` : null].filter(Boolean).join(' · ')}</L>
+      <L>Client: {load.client?.name ?? 'None'} · Transporter: {load.transporter?.name}</L>
+
+      {loc && ['assigned', 'at_pickup', 'in_transit', 'at_drop'].includes(load.status) && (
+        <FleetMap height={260} points={[{ key: 'd', lat: loc.lat, lng: loc.lng, title: `${load.driver?.full_name ?? 'Driver'}${load.trucks?.reg ? `, ${load.trucks.reg}` : ''}`, subtitle: `Updated ${ago(loc.updated_at)}` }]} />
+      )}
+
+      {(wPick != null || wDrop != null) && (
+        <Card>
+          <L>Waiting time, from GPS</L>
+          {wPick != null && <Text style={{ fontSize: 17, color: C.ink }}>At pickup: {hms(wPick)}{wPick > load.free_wait_min * 60 ? `, ${Math.round(wPick / 60 - load.free_wait_min)} min billable` : ''}</Text>}
+          {wDrop != null && <Text style={{ fontSize: 17, color: C.ink }}>At drop-off: {hms(wDrop)}{wDrop > load.free_wait_min * 60 ? `, ${Math.round(wDrop / 60 - load.free_wait_min)} min billable` : ''}</Text>}
+        </Card>
+      )}
+
+      {ops && ['requested', 'assigned'].includes(load.status) && (
+        <Card>
+          <L>Assign driver and truck</L>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {drivers.map((d) => <Chip key={d.id} on={pick.driver === d.id} text={d.full_name || 'Driver'} onPress={() => setPick((p) => ({ ...p, driver: d.id }))} />)}
+            {!drivers.length && <L>No drivers yet. An admin adds them under Users.</L>}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {trucks.map((t) => <Chip key={t.id} on={pick.truck === t.id} text={t.reg} onPress={() => setPick((p) => ({ ...p, truck: t.id }))} />)}
+          </View>
+          <Btn title={load.driver_id ? 'Update assignment' : 'Assign'} onPress={assign} busy={busy} />
+        </Card>
+      )}
+
+      <Card>
+        <L>Timeline</L>
+        <Text style={{ fontSize: 16, color: C.ink }}>{timeOf(load.created_at)}  Booked</Text>
+        {events.map((e) => <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}</Text>)}
+        {load.driver?.full_name && <L>Driver: {load.driver.full_name}{load.trucks?.reg ? ` · ${load.trucks.reg}` : ''}</L>}
+      </Card>
+
+      {pod && (
+        <Card>
+          <L>Proof of delivery</L>
+          <Text style={{ fontSize: 16, color: C.ink }}>Received by {pod.receiver_name}{pod.seal_no ? ` · seal ${pod.seal_no}` : ''}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(pod.photos ?? []).map((p) => <Photo key={p} path={p} />)}</View>
+          {pod.ai_status === 'pending' && <Pill text="AI check running" tone="mut" />}
+          {pod.ai_status === 'clean' && <Pill text="AI check: looks good" tone="ok" />}
+          {pod.ai_status === 'exceptions' && <Pill text="AI check: needs a look" tone="warn" />}
+          {pod.ai_status === 'error' && <Pill text="AI check did not run" tone="mut" />}
+          {c?.summary ? <Text style={{ fontSize: 15, color: C.ink }}>{c.summary}</Text> : null}
+          {(c?.exceptions ?? []).map((x, i) => <Text key={i} style={{ fontSize: 15, color: C.warn }}>• {x}</Text>)}
+          {pod.client_decision && <Pill text={pod.client_decision === 'approved' ? 'Approved by client' : 'Disputed by client'} tone={pod.client_decision === 'approved' ? 'ok' : 'bad'} />}
+          {pod.client_note ? <L>Client note: {pod.client_note}</L> : null}
+          {(role === 'client' || role === 'admin') && !pod.client_decision && (
+            <View style={{ gap: 10 }}>
+              <Field label="Note (needed to dispute)" value={note} onChangeText={setNote} placeholder="Two coils damaged" />
+              <Btn title="Approve delivery" onPress={() => decide('approved')} busy={busy} />
+              <Btn title="Dispute" kind="secondary" onPress={() => decide('disputed')} busy={busy} />
+            </View>
+          )}
+        </Card>
+      )}
+
+      <ErrorText text={err} />
+      {((role === 'client' && load.status === 'requested') || (ops && ['requested', 'assigned'].includes(load.status))) && (
+        <Btn title="Cancel load" kind="ghost" onPress={cancel} />
+      )}
+    </View>
+  );
+}
+
+function Chip({ on, text, onPress }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.red : C.line, backgroundColor: on ? '#FFF0F0' : C.white }}>
+      <Text style={{ fontWeight: '700', color: on ? C.red : C.ink }}>{text}</Text>
+    </Pressable>
+  );
+}

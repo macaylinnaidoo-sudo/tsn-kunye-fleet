@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "TSN Kunye Fleet",
+    "slug": "tsn-kunye-fleet",
+    "scheme": "tsnfleet",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "za.co.tsnkunye.fleet",
+      "buildNumber": "1",
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Your location is shared with your control room while you are clocked in, so jobs update without phone calls.",
+        "NSCameraUsageDescription": "Take photos of the truck and signed delivery notes.",
+        "NSPhotoLibraryUsageDescription": "Choose photos of the truck and delivery notes."
+      }
+    },
+    "android": {
+      "package": "za.co.tsnkunye.fleet",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "TSN Kunye Fleet",
+      "themeColor": "#fe0000",
+      "backgroundColor": "#ffffff",
+      "output": "single"
+    },
+    "plugins": [
+      ["expo-location", { "locationWhenInUsePermission": "Your location is shared with your control room while you are clocked in, so jobs update without phone calls." }],
+      ["expo-image-picker", { "cameraPermission": "Take photos of the truck and signed delivery notes.", "photosPermission": "Choose photos of the truck and delivery notes." }]
+    ]
+  }
+}

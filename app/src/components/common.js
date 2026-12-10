@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
+import { supabase, C, timeOf } from '../lib';
+import { Pill } from '../ui';
+
+export const STATUS = {
+  requested: ['Waiting for a driver', 'warn'], assigned: ['Driver assigned', 'mut'], at_pickup: ['At pickup', 'warn'],
+  in_transit: ['On the road', 'ok'], at_drop: ['At drop-off', 'warn'], delivered: ['Delivered, POD in', 'ok'],
+  approved: ['Approved', 'ok'], disputed: ['Disputed', 'bad'], cancelled: ['Cancelled', 'mut']
+};
+
+export function StatusPill({ status }) {
+  const [t, tone] = STATUS[status] ?? [status, 'mut'];
+  return <Pill text={t} tone={tone} />;
+}
+
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {tabs.map(([k, label, badge]) => (
+        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
+          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center', borderWidth: 1,
+            borderColor: value === k ? C.ink : C.line, backgroundColor: value === k ? C.ink : C.white }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: value === k ? C.white : C.ink }}>{label}{badge ? `  ${badge}` : ''}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function LoadRow({ load, onPress }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 16, gap: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{load.pickup_name} to {load.drop_name}</Text>
+        <StatusPill status={load.status} />
+      </View>
+      <Text style={{ fontSize: 15, color: C.mut }}>
+        {[load.ref, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? timeOf(load.pickup_at) : null,
+          load.driver?.full_name ? `Driver: ${load.driver.full_name}` : null].filter(Boolean).join(' · ')}
+      </Text>
+    </Pressable>
+  );
+}
+
+// Shows a private photo through a short-lived signed link.
+export function Photo({ path, size = 96 }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let on = true;
+    supabase.storage.from('photos').createSignedUrl(path, 3600).then(({ data }) => on && setUrl(data?.signedUrl ?? null));
+    return () => { on = false; };
+  }, [path]);
+  if (!url) return <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.card }} />;
+  return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: 12, backgroundColor: C.card }} accessibilityLabel="Photo" />;
+}
+
+export function ago(iso) {
+  if (!iso) return 'never';
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
+}

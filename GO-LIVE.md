@@ -1,0 +1,98 @@
+# TSN Kunye Fleet POC: go-live guide
+
+Bridging the gap. One app for everyone: what each person sees depends on their login (admin, control room, driver, client). The admin creates every login inside the app.
+
+The same code runs as the iPhone app and as the website. Do these steps on a laptop. Claude Code can run every command for you: open this folder in Claude Code and say "follow GO-LIVE.md".
+
+## What you need
+
+- A laptop with Node.js 20 or newer
+- Free accounts: Supabase, Expo, Cloudflare (and GitHub to store the code)
+- An Anthropic API key with a low monthly spend limit, for the AI POD check
+- For TestFlight: your Apple Developer account
+
+## 1. Database (Supabase, about 10 minutes)
+
+1. Create a project at supabase.com. Pick the closest region (there is no South African region, so data sits in Europe; drivers and clients agree to this in the app).
+2. Open SQL Editor, paste the whole of `supabase/migrations/20261210000000_init.sql`, and run it.
+3. From Project Settings, API, copy the Project URL, the anon public key and the service role key. Keep the service role key private: it never goes into the app.
+
+## 2. Server functions (AI POD check and user admin)
+
+```
+npx supabase login
+npx supabase link --project-ref YOUR-PROJECT-REF
+npx supabase functions deploy pod-check
+npx supabase functions deploy admin-users
+npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+```
+
+## 3. Your admin login and starter data
+
+```
+cd app
+npm install
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=pick-a-strong-one ADMIN_EMAIL=tristan@tsnkunye.co.za node scripts/seed.mjs
+```
+
+This creates your admin login, a pilot transporter and client, two trucks, three demo users and one demo load. All use DEMO_PASSWORD. Delete or replace the demo users once real people are added.
+
+## 4. Point the app at the database
+
+Copy `app/.env.example` to `app/.env` and fill in the Project URL and the anon key.
+
+## 5. iPhone today, with Expo Go (free)
+
+```
+cd app
+npx expo start --tunnel
+```
+
+Install Expo Go from the App Store, then scan the QR code with the iPhone camera. The app opens in Expo Go. This works while the laptop is running the command, which is fine for testing.
+
+Expo Go limits: location is shared while the app is open on screen, not in the background.
+
+## 6. Proper iPhone app on TestFlight (Apple Developer account)
+
+```
+npm install -g eas-cli
+eas login
+cd app
+eas init
+eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-PROJECT.supabase.co --environment production --visibility plaintext
+eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value YOUR-ANON-KEY --environment production --visibility plaintext
+eas build -p ios --profile production
+eas submit -p ios --latest
+```
+
+The build runs in Expo's cloud, so no Mac is needed. EAS asks you to sign in to your Apple account and creates the certificates. After the upload, open App Store Connect, go to TestFlight, add yourself as an internal tester, then install the TestFlight app on your iPhone and download TSN Kunye Fleet. Apple's first processing can take from a few minutes to a few hours.
+
+Before a wider rollout, the bundle ID `za.co.tsnkunye.fleet` in `app/app.json` must be registered under your Apple account (EAS offers to do it).
+
+## 7. The website (Cloudflare Pages, free)
+
+```
+cd app
+npx expo export -p web --output-dir dist-web
+npx wrangler login
+npx wrangler pages deploy dist-web --project-name tsn-kunye-fleet
+```
+
+You get a link like `https://tsn-kunye-fleet.pages.dev`. The control room and clients use this on a laptop; drivers can use it too.
+
+## 8. First run
+
+1. Sign in with your admin email and DEMO_PASSWORD, and accept the privacy screen.
+2. Companies and trucks: add the real pilot transporter, client and trucks.
+3. Users: add each person with their role and company. The app shows a temporary password once; send it to them yourself, privately.
+4. Control room: create a load or wait for a client booking, assign a driver and truck.
+5. Driver: clock in, do the vehicle check, open the job, navigate, arrive, capture the POD.
+6. Client: approve or dispute the delivery after the AI check.
+
+## Known POC limits
+
+- Location sharing runs while the app is open (background tracking comes with the full build).
+- Photos are visible to any signed-in user of the pilot; tighten per company before more companies join.
+- Address search uses OpenStreetMap's free service, fine for pilot volumes only.
+- Supabase's free plan pauses a project after a week without use and has no daily backups.
+- Not in the POC: payments and escrow, the marketplace, contracts, ratings, recovery partners, tracker integrations.

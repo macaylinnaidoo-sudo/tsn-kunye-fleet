@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { supabase } from '../lib';
+import { Btn, H, L, Pill } from '../ui';
+import { LoadRow, Tabs } from '../components/common';
+import LoadForm from '../components/LoadForm';
+import LoadDetail from '../components/LoadDetail';
+
+export default function Client({ profile, Shell }) {
+  const [tab, setTab] = useState('loads');
+  const [open, setOpen] = useState(null);
+  const [loads, setLoads] = useState([]);
+
+  const refresh = useCallback(async () => {
+    const { data } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)')
+      .eq('client_id', profile.company_id).order('created_at', { ascending: false }).limit(50);
+    setLoads(data ?? []);
+  }, [profile.company_id]);
+
+  useEffect(() => {
+    refresh();
+    const ch = supabase.channel('client-' + profile.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `client_id=eq.${profile.company_id}` }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [refresh, profile.id, profile.company_id]);
+
+  const toApprove = loads.filter((l) => l.status === 'delivered').length;
+  return (
+    <Shell wide>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <View><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
+        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      </View>
+      {open ? (
+        <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
+      ) : (
+        <>
+          <Tabs value={tab} onChange={setTab} tabs={[['loads', 'My loads', loads.length || ''], ['book', 'Book a truck']]} />
+          {tab === 'loads' && (
+            <View style={{ gap: 10 }}>
+              {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}
+              {loads.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}
+              {!loads.length && <L>No loads yet. Book your first truck.</L>}
+            </View>
+          )}
+          {tab === 'book' && <LoadForm mode="client" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
+        </>
+      )}
+    </Shell>
+  );
+}

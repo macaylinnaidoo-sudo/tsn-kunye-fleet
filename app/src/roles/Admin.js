@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { supabase, C } from '../lib';
+import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
+import { Tabs } from '../components/common';
+import { ControlBody } from './Control';
+
+const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 'Client'], ['admin', 'Admin']];
+
+export default function Admin({ profile, Shell }) {
+  const [tab, setTab] = useState('ops');
+  return (
+    <Shell wide>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <View><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
+        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      </View>
+      <Tabs value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['users', 'Users'], ['companies', 'Companies and trucks']]} />
+      {tab === 'ops' && <ControlBody profile={profile} />}
+      {tab === 'users' && <Users />}
+      {tab === 'companies' && <Companies />}
+    </Shell>
+  );
+}
+
+function Choice({ items, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {items.map(([k, label]) => (
+        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
+          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? '#FFF0F0' : C.white }}>
+          <Text style={{ fontWeight: '700', color: value === k ? C.red : C.ink }}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Users() {
+  const [people, setPeople] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ full_name: '', email: '', phone: '', role: 'driver', company_id: null });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState(null);
+
+  const refresh = useCallback(async () => {
+    const [{ data: p }, { data: c }] = await Promise.all([
+      supabase.from('profiles').select('*, companies(name)').order('role').order('full_name'),
+      supabase.from('companies').select('*').order('name')
+    ]);
+    setPeople(p ?? []); setCompanies(c ?? []);
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  async function call(body) {
+    const { data, error } = await supabase.functions.invoke('admin-users', { body });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error ?? msg; } catch {}
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function create() {
+    setErr('');
+    if (!f.full_name.trim() || !f.email.includes('@')) return setErr('Enter a name and a valid email.');
+    if (f.role !== 'admin' && !f.company_id) return setErr('Choose the company this person belongs to.');
+    setBusy(true);
+    try {
+      const r = await call({ action: 'create', ...f });
+      setIssued({ email: r.email, password: r.password, name: f.full_name });
+      setF({ full_name: '', email: '', phone: '', role: 'driver', company_id: null });
+      setAdding(false); refresh();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+
+  async function reset(p) {
+    try { const r = await call({ action: 'reset', id: p.id }); setIssued({ email: null, password: r.password, name: p.full_name }); }
+    catch (e) { setErr(e.message); }
+  }
+
+  const companyKinds = f.role === 'client' ? 'client' : 'transporter';
+  return (
+    <View style={{ gap: 12 }}>
+      {issued && (
+        <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>Login ready for {issued.name}</Text>
+          {issued.email ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Email: {issued.email}</Text> : null}
+          <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
+          <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to them yourself, privately.</Text>
+          <Btn title="Done" kind="secondary" onPress={() => setIssued(null)} />
+        </Card>
+      )}
+      {!adding && <Btn title="Add a user" onPress={() => setAdding(true)} />}
+      {adding && (
+        <Card style={{ gap: 12 }}>
+          <L>What they will see</L>
+          <Choice items={ROLES} value={f.role} onChange={(role) => setF((x) => ({ ...x, role, company_id: null }))} />
+          <Field label="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} />
+          <Field label="Email (their login)" value={f.email} onChangeText={(v) => setF((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
+          <Field label="Cell number (optional)" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />
+          {f.role !== 'admin' && (<>
+            <L>{f.role === 'client' ? 'Client company' : 'Transporter company'}</L>
+            <Choice items={companies.filter((c) => c.kind === companyKinds).map((c) => [c.id, c.name])} value={f.company_id} onChange={(company_id) => setF((x) => ({ ...x, company_id }))} />
+            {!companies.some((c) => c.kind === companyKinds) && <L>Add a {companyKinds} company first, under Companies and trucks.</L>}
+          </>)}
+          <ErrorText text={err} />
+          <Btn title="Create login" onPress={create} busy={busy} />
+          <Btn title="Cancel" kind="ghost" onPress={() => { setAdding(false); setErr(''); }} />
+        </Card>
+      )}
+      {!adding && <ErrorText text={err} />}
+      {people.map((p) => (
+        <Card key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 180 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{p.full_name || 'No name'}</Text>
+            <L>{ROLES.find((r) => r[0] === p.role)?.[1]} · {p.companies?.name ?? 'TSN Kunye'}{p.phone ? ` · ${p.phone}` : ''}</L>
+          </View>
+          {!p.popia_consent_at && <Pill text="Not signed in yet" tone="mut" />}
+          <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+function Companies() {
+  const [companies, setCompanies] = useState([]);
+  const [trucks, setTrucks] = useState([]);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState('transporter');
+  const [reg, setReg] = useState('');
+  const [truckCo, setTruckCo] = useState(null);
+  const [err, setErr] = useState('');
+
+  const refresh = useCallback(async () => {
+    const [{ data: c }, { data: t }] = await Promise.all([
+      supabase.from('companies').select('*').order('name'),
+      supabase.from('trucks').select('*').order('reg')
+    ]);
+    setCompanies(c ?? []); setTrucks(t ?? []);
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  async function addCompany() {
+    setErr('');
+    if (!name.trim()) return setErr('Enter the company name.');
+    const { error } = await supabase.from('companies').insert({ name: name.trim(), kind });
+    if (error) return setErr(error.message);
+    setName(''); refresh();
+  }
+  async function addTruck() {
+    setErr('');
+    if (!reg.trim() || !truckCo) return setErr('Enter the registration and choose the transporter.');
+    const { error } = await supabase.from('trucks').insert({ reg: reg.trim().toUpperCase(), company_id: truckCo });
+    if (error) return setErr(error.message);
+    setReg(''); refresh();
+  }
+
+  const transporters = companies.filter((c) => c.kind === 'transporter');
+  return (
+    <View style={{ gap: 12 }}>
+      <Card style={{ gap: 10 }}>
+        <L>Add a company</L>
+        <Choice items={[['transporter', 'Transporter'], ['client', 'Client']]} value={kind} onChange={setKind} />
+        <Field label="Company name" value={name} onChangeText={setName} />
+        <Btn title="Add company" onPress={addCompany} />
+      </Card>
+      <Card style={{ gap: 10 }}>
+        <L>Add a truck</L>
+        <Choice items={transporters.map((c) => [c.id, c.name])} value={truckCo} onChange={setTruckCo} />
+        <Field label="Registration" value={reg} onChangeText={setReg} autoCapitalize="characters" placeholder="GP 42 KL" />
+        <Btn title="Add truck" onPress={addTruck} />
+      </Card>
+      <ErrorText text={err} />
+      {companies.map((c) => (
+        <Card key={c.id}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{c.name}</Text>
+          <L>{c.kind === 'transporter' ? 'Transporter' : 'Client'}{c.kind === 'transporter' ? ` · trucks: ${trucks.filter((t) => t.company_id === c.id).map((t) => t.reg).join(', ') || 'none yet'}` : ''}</L>
+        </Card>
+      ))}
+    </View>
+  );
+}

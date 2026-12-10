@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase, uploadPhoto, C } from '../lib';
+import { Btn, Card, ErrorText, H, L } from '../ui';
+
+const ITEMS = [
+  ['tyres', 'Tyres and wheel nuts'], ['lights', 'Lights and indicators'], ['brakes', 'Brakes and air pressure'],
+  ['mirrors', 'Mirrors and windscreen'], ['leaks', 'No oil, fuel or air leaks'], ['straps', 'Load straps and chains'],
+  ['ext', 'Fire extinguisher and triangles'], ['docs', 'Licence disc, operator card, PrDP']
+];
+const SIDES = ['Front', 'Rear', 'Left', 'Right', 'Odometer'];
+
+export async function takePhoto() {
+  const cam = await ImagePicker.requestCameraPermissionsAsync();
+  const opts = { quality: 0.5, base64: true, allowsEditing: false };
+  const r = cam.granted ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (r.canceled) return null;
+  return r.assets[0];
+}
+
+export default function Check({ uid, shift, job, refresh, go }) {
+  const [ans, setAns] = useState({});
+  const [photos, setPhotos] = useState({});
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+
+  async function shoot(side) {
+    const a = await takePhoto();
+    if (a) { setPhotos((p) => ({ ...p, [side]: a })); setErr(''); }
+  }
+
+  async function submit() {
+    const missing = ITEMS.filter(([k]) => !ans[k]).length, pm = SIDES.filter((s) => !photos[s]).length;
+    if (missing || pm) return setErr(`${missing ? `${missing} item${missing > 1 ? 's' : ''} not answered. ` : ''}${pm ? `${pm} photo${pm > 1 ? 's' : ''} missing.` : ''}`);
+    setBusy(true);
+    try {
+      const paths = [];
+      for (const s of SIDES) paths.push({ side: s, path: await uploadPhoto(uid, photos[s], `check-${s.toLowerCase()}`) });
+      const faults = Object.values(ans).filter((v) => v === 'fault').length;
+      const { error } = await supabase.from('vehicle_checks').insert({ driver_id: uid, truck_id: job?.truck_id ?? shift?.truck_id ?? null, shift_id: shift?.id ?? null, items: ans, photos: paths, faults });
+      if (error) throw error;
+      setResult({ faults, stop: ans.brakes === 'fault' });
+      refresh();
+    } catch (e) {
+      setErr('Could not save the check. Check your signal and try again.');
+    } finally { setBusy(false); }
+  }
+
+  if (result) {
+    return (
+      <>
+        <Card style={{ backgroundColor: result.faults ? (result.stop ? C.badb : C.warnb) : C.okb, borderColor: 'transparent' }}>
+          <H style={{ color: result.faults ? (result.stop ? C.bad : C.warn) : C.ok }}>{result.stop ? 'Truck stopped' : result.faults ? 'Fault logged' : 'Check passed'}</H>
+          <Text style={{ fontSize: 17, color: result.faults ? (result.stop ? C.bad : C.warn) : C.ok }}>
+            {result.stop ? 'Brakes are a stop item. Do not drive until the workshop signs it off. Your control room has your photos.'
+              : result.faults ? 'Your control room has the photos and will follow up. You can start.'
+              : 'All 8 items OK and 5 photos saved. Drive safe.'}
+          </Text>
+        </Card>
+        <Btn title={result.stop ? 'Back to home' : 'Go to my job'} onPress={() => go(result.stop || !job ? 'home' : 'job')} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <H>Daily vehicle check</H>
+      <L>Answer each item, then take the 5 photos.</L>
+      <Card style={{ gap: 0, paddingVertical: 6 }}>
+        {ITEMS.map(([k, label]) => (
+          <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: k === 'docs' ? 0 : 1, borderColor: C.line, gap: 8 }}>
+            <Text style={{ fontSize: 16, color: C.ink, flex: 1 }}>{label}</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {['ok', 'fault'].map((v) => (
+                <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: ans[k] === v }} onPress={() => { setAns((a) => ({ ...a, [k]: v })); setErr(''); }}
+                  style={{ minHeight: 44, minWidth: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+                    borderColor: ans[k] === v ? (v === 'ok' ? C.ok : C.bad) : C.line, backgroundColor: ans[k] === v ? (v === 'ok' ? C.okb : C.badb) : C.white }}>
+                  <Text style={{ fontWeight: '700', fontSize: 15, color: ans[k] === v ? (v === 'ok' ? C.ok : C.bad) : C.ink }}>{v === 'ok' ? 'OK' : 'Fault'}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+      </Card>
+      <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Photos of the truck</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {SIDES.map((s) => (
+          <Pressable key={s} accessibilityRole="button" onPress={() => shoot(s)}
+            style={{ width: '30%', minHeight: 72, borderRadius: 14, borderWidth: 1, borderColor: photos[s] ? C.ok : C.line, backgroundColor: photos[s] ? C.okb : C.card, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontWeight: '700', color: photos[s] ? C.ok : C.ink }}>{photos[s] ? 'Done' : 'Photo'}</Text>
+            <Text style={{ fontSize: 13, color: C.mut }}>{s}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <ErrorText text={err} />
+      <Btn title="Submit check" onPress={submit} busy={busy} />
+      <Btn title="Back" kind="ghost" onPress={() => go('home')} />
+    </>
+  );
+}

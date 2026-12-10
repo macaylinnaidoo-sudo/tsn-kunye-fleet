@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import { supabase, metres } from '../lib';
+import Home from '../screens/Home';
+import Check from '../screens/Check';
+import Job from '../screens/Job';
+import Issue from '../screens/Issue';
+import Pod from '../screens/Pod';
+
+const ACTIVE = ['assigned', 'at_pickup', 'in_transit', 'at_drop'];
+
+export default function Driver({ uid, profile, Shell }) {
+  const [shift, setShift] = useState(null);
+  const [checkedToday, setCheckedToday] = useState(false);
+  const [loads, setLoads] = useState([]);
+  const [screen, setScreen] = useState('home');
+  const [pos, setPos] = useState(null);
+
+  const refresh = useCallback(async () => {
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const [{ data: sh }, { data: ld }, { data: ck }] = await Promise.all([
+      supabase.from('shifts').select('*').eq('driver_id', uid).is('ended_at', null).order('started_at', { ascending: false }).limit(1),
+      supabase.from('loads').select('*, trucks(reg)').eq('driver_id', uid).in('status', ACTIVE).order('queue_pos').order('pickup_at'),
+      supabase.from('vehicle_checks').select('id, items').eq('driver_id', uid).gte('created_at', midnight.toISOString()).order('created_at', { ascending: false }).limit(1)
+    ]);
+    setShift(sh?.[0] ?? null);
+    setLoads(ld ?? []);
+    setCheckedToday(!!ck?.length && ck[0].items?.brakes !== 'fault');
+  }, [uid]);
+
+  useEffect(() => {
+    refresh();
+    const ch = supabase.channel('driver-' + uid)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `driver_id=eq.${uid}` }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [uid, refresh]);
+
+  // Live location while on shift (app open): shares position and moves the job along by geofence.
+  const loadsRef = useRef(loads);
+  loadsRef.current = loads;
+  useEffect(() => {
+    if (!shift) return;
+    let watcher;
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+      watcher = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 15000, distanceInterval: 50 },
+        async (p) => {
+          const { latitude: lat, longitude: lng, speed, heading } = p.coords;
+          setPos({ lat, lng });
+          await supabase.from('driver_locations').upsert({ driver_id: uid, lat, lng, speed, heading, updated_at: new Date().toISOString() });
+          const job = loadsRef.current[0];
+          if (job) await geofence(job, lat, lng, refresh);
+        }
+      );
+    })();
+    return () => watcher?.remove();
+  }, [shift, uid, refresh]);
+
+  const props = { uid, profile, shift, job: loads[0], loads, pos, refresh, go: setScreen, checkedToday };
+  return (
+    <Shell>
+      {screen === 'home' && <Home {...props} />}
+      {screen === 'check' && <Check {...props} />}
+      {screen === 'job' && <Job {...props} />}
+      {screen === 'issue' && <Issue {...props} />}
+      {screen === 'pod' && <Pod {...props} />}
+    </Shell>
+  );
+}
+
+async function geofence(job, lat, lng, refresh) {
+  const toPickup = metres(lat, lng, job.pickup_lat, job.pickup_lng);
+  const toDrop = metres(lat, lng, job.drop_lat, job.drop_lng);
+  const g = job.geofence_m ?? 300;
+  let next = null, type = null;
+  if (job.status === 'assigned' && toPickup < g) { next = 'at_pickup'; type = 'arrived_pickup'; }
+  else if (job.status === 'at_pickup' && toPickup > g * 1.5) { next = 'in_transit'; type = 'departed_pickup'; }
+  else if (job.status === 'in_transit' && toDrop < g) { next = 'at_drop'; type = 'arrived_drop'; }
+  if (!next) return;
+  await supabase.from('load_events').insert({ load_id: job.id, type, lat, lng });
+  await supabase.from('loads').update({ status: next }).eq('id', job.id);
+  refresh();
+}

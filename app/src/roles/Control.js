@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import { supabase, C, timeOf } from '../lib';
+import { Btn, Card, H, L, Pill } from '../ui';
+import { LoadRow, Tabs, Photo, ago } from '../components/common';
+import LoadForm from '../components/LoadForm';
+import LoadDetail from '../components/LoadDetail';
+import FleetMap from '../components/FleetMap';
+
+const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
+
+// Control room: used by dispatchers, and inside the admin view.
+export function ControlBody({ profile }) {
+  const [tab, setTab] = useState('loads');
+  const [open, setOpen] = useState(null);
+  const [loads, setLoads] = useState([]);
+  const [locs, setLocs] = useState([]);
+  const [issues, setIssues] = useState([]);
+  const [checks, setChecks] = useState([]);
+
+  const refresh = useCallback(async () => {
+    const since = new Date(Date.now() - 2 * 864e5).toISOString();
+    const [{ data: l }, { data: d }, { data: i }, { data: c }] = await Promise.all([
+      supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)').in('status', OPEN).order('pickup_at', { nullsFirst: false }).order('created_at', { ascending: false }),
+      supabase.from('driver_locations').select('*, profiles(full_name)').order('updated_at', { ascending: false }),
+      supabase.from('issues').select('*, profiles(full_name)').eq('status', 'open').order('created_at', { ascending: false }),
+      supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false })
+    ]);
+    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const ch = supabase.channel('control-' + profile.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicle_checks' }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [refresh, profile.id]);
+
+  if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
+
+  const waiting = loads.filter((l) => l.status === 'requested').length;
+  const faults = checks.filter((c) => c.faults > 0);
+  return (
+    <View style={{ gap: 14 }}>
+      <Tabs value={tab} onChange={setTab} tabs={[
+        ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', issues.length + faults.length || ''], ['new', 'New load']
+      ]} />
+
+      {tab === 'loads' && (
+        <View style={{ gap: 10 }}>
+          {waiting > 0 && <Pill text={`${waiting} waiting for a driver`} tone="warn" />}
+          {loads.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}
+          {!loads.length && <L>No open loads. Create one under New load, or wait for a client booking.</L>}
+        </View>
+      )}
+
+      {tab === 'map' && (
+        <FleetMap points={locs.map((d) => ({ key: d.driver_id, lat: d.lat, lng: d.lng, title: d.profiles?.full_name ?? 'Driver', subtitle: `Updated ${ago(d.updated_at)}` }))} />
+      )}
+
+      {tab === 'alerts' && (
+        <View style={{ gap: 10 }}>
+          {issues.map((i) => (
+            <Card key={i.id} style={{ backgroundColor: C.badb, borderColor: 'transparent' }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: C.bad }}>{i.kind} · {i.profiles?.full_name}</Text>
+              <Text style={{ fontSize: 15, color: C.bad }}>{timeOf(i.created_at)}{i.note ? ` · ${i.note}` : ''}</Text>
+              {i.photo_path && <Photo path={i.photo_path} />}
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
+                <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />
+              </View>
+            </Card>
+          ))}
+          {faults.map((c) => (
+            <Card key={c.id} style={{ backgroundColor: C.warnb, borderColor: 'transparent' }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: C.warn }}>Vehicle check fault · {c.trucks?.reg ?? 'truck'} · {c.profiles?.full_name}</Text>
+              <Text style={{ fontSize: 15, color: C.warn }}>{Object.entries(c.items).filter(([, v]) => v === 'fault').map(([k]) => k).join(', ')} · {timeOf(c.created_at)}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(c.photos ?? []).map((p) => <Photo key={p.path} path={p.path} size={72} />)}</View>
+            </Card>
+          ))}
+          <Card>
+            <L>Daily vehicle checks, last 2 days</L>
+            {checks.map((c) => <Text key={c.id} style={{ fontSize: 15, color: C.ink }}>{timeOf(c.created_at)} · {c.profiles?.full_name} · {c.trucks?.reg ?? 'truck'} · {c.faults ? `${c.faults} fault${c.faults > 1 ? 's' : ''}` : 'passed'}</Text>)}
+            {!checks.length && <L>None yet.</L>}
+          </Card>
+          {!issues.length && !faults.length && <L>No open issues. Nice.</L>}
+        </View>
+      )}
+
+      {tab === 'new' && <LoadForm mode="control" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
+    </View>
+  );
+}
+
+export default function Control({ profile, Shell }) {
+  return (
+    <Shell wide>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <View><H>Control room</H><L>{profile.companies?.name}</L></View>
+        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      </View>
+      <ControlBody profile={profile} />
+    </Shell>
+  );
+}

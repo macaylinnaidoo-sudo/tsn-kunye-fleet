@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { supabase, uploadPhoto, C } from '../lib';
+import { Btn, Card, ErrorText, Field, H, L } from '../ui';
+import { takePhoto } from './Check';
+
+const SHOTS = ['Delivery note', 'Load', 'Seal'];
+
+export default function Pod({ uid, job, pos, refresh, go }) {
+  const [photos, setPhotos] = useState({});
+  const [receiver, setReceiver] = useState('');
+  const [seal, setSeal] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState(null);
+
+  async function submit() {
+    if (!photos['Delivery note']) return setErr('Take a photo of the signed delivery note first.');
+    if (!receiver.trim()) return setErr("Enter the receiver's name first.");
+    setBusy(true);
+    try {
+      const paths = [];
+      for (const s of SHOTS) if (photos[s]) paths.push(await uploadPhoto(uid, photos[s], `pod-${s.toLowerCase().replace(' ', '-')}`));
+      const { data: pod, error } = await supabase.from('pods')
+        .insert({ load_id: job.id, driver_id: uid, receiver_name: receiver.trim(), seal_no: seal.trim() || null, photos: paths })
+        .select().single();
+      if (error) throw error;
+      await supabase.from('load_events').insert({ load_id: job.id, type: 'delivered', lat: pos?.lat ?? null, lng: pos?.lng ?? null });
+      await supabase.from('loads').update({ status: 'delivered' }).eq('id', job.id);
+      setCheck({ status: 'checking' });
+      const { data, error: fnErr } = await supabase.functions.invoke('pod-check', { body: { pod_id: pod.id } });
+      setCheck(fnErr ? { status: 'error' } : data);
+    } catch (e) {
+      setErr('Could not send the POD. Check your signal and try again.');
+    } finally { setBusy(false); }
+  }
+
+  if (check) {
+    const c = check.check;
+    return (
+      <>
+        <H>{check.status === 'checking' ? 'Checking your POD' : 'POD sent'}</H>
+        {check.status === 'checking' && <L>Reading the delivery note…</L>}
+        {check.status === 'clean' && (
+          <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: C.ok }}>Delivery note looks good</Text>
+            <Text style={{ fontSize: 16, color: C.ok }}>{c?.summary}</Text>
+          </Card>
+        )}
+        {check.status === 'exceptions' && (
+          <Card style={{ backgroundColor: C.warnb, borderColor: 'transparent' }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: C.warn }}>Flagged for the control room</Text>
+            {(c?.exceptions ?? []).map((x, i) => <Text key={i} style={{ fontSize: 16, color: C.warn }}>• {x}</Text>)}
+          </Card>
+        )}
+        {check.status === 'error' && <L>Your POD is saved. The automatic check did not run; your control room will review it.</L>}
+        <Card><Text style={{ fontSize: 17, color: C.ink }}>Keep the paper copy. Hand it to your office so it can go to the client.</Text></Card>
+        {check.status !== 'checking' && <Btn title="Done" onPress={async () => { await refresh(); go('home'); }} />}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <H>Proof of delivery</H>
+      <L>Photo of the signed delivery note is required. Load and seal photos help if there is a dispute.</L>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {SHOTS.map((s) => (
+          <Pressable key={s} accessibilityRole="button" onPress={async () => { const a = await takePhoto(); if (a) { setPhotos((p) => ({ ...p, [s]: a })); setErr(''); } }}
+            style={{ flex: 1, minHeight: 84, borderRadius: 14, borderWidth: 1, borderColor: photos[s] ? C.ok : C.line, backgroundColor: photos[s] ? C.okb : C.card, alignItems: 'center', justifyContent: 'center', padding: 6 }}>
+            <Text style={{ fontWeight: '700', color: photos[s] ? C.ok : C.ink }}>{photos[s] ? 'Done' : 'Photo'}</Text>
+            <Text style={{ fontSize: 13, color: C.mut, textAlign: 'center' }}>{s}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Field label="Received by" value={receiver} onChangeText={(t) => { setReceiver(t); setErr(''); }} placeholder="Name and surname" />
+      <Field label="Seal number (if any)" value={seal} onChangeText={setSeal} placeholder="0048213" />
+      <ErrorText text={err} />
+      <Btn title="Submit POD" onPress={submit} busy={busy} />
+      <Btn title="Back to job" kind="ghost" onPress={() => go('job')} />
+    </>
+  );
+}

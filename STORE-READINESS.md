@@ -35,7 +35,7 @@ User Data, Permissions, Payments and target API policies. The rules change, so c
 
 - Apple Developer Program, about US$99 a year. Enrolling as an organisation needs a D-U-N-S number for the company (free).
 - Google Play Console, a once-off US$25. New personal accounts must run a closed test with testers for 14 days before going public; an organisation account avoids that.
-- Confirm the contact email used on the privacy, support and deletion pages (now tristan@tsnkunye.co.za), the company's registered name, and the Information Officer registered with the Information Regulator.
+- Make sure the privacy@tsnkunye.co.za mailbox (used on the privacy, support and deletion pages) is read. Confirm the company's registered name, and the Information Officer registered with the Information Regulator.
 - Create reviewer logins (one control room, one driver, one client) with sample loads, and keep them working during review.
 - Fill in Apple's App Privacy answers and Google's Data safety form using the tables below.
 

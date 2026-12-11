@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
+import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -12,6 +12,10 @@ import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
+import { Register, FinishRegistration, AwaitingApproval } from './src/components/Signup';
+import { LegalPage, legalPath } from './src/components/Legal';
+
+const LEGAL = legalPath();
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -43,21 +47,27 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, brand_color, brand_logo)').eq('id', uid).single();
+    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
     if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
+  if (LEGAL) return <Shell><LegalPage which={LEGAL} onBack={() => { window.location.href = '/'; }} /></Shell>;
   if (!ready) return <Shell><L>Loading…</L></Shell>;
   if (!session) return <Shell><Login /></Shell>;
   if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
   if (!profile) return <Shell><L>Loading your account…</L></Shell>;
+  // A new login from the register form: create the company once the email is confirmed.
+  if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
   if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
   }
   if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
+  if (['dispatcher', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
+    return <Shell><AwaitingApproval profile={profile} onRefresh={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
+  }
   if (profile.role !== 'admin' && !profile.company_id) {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
   }
@@ -139,7 +149,9 @@ let chosenRole = null;
 function Login() {
   const [role, setRole] = useState(null);
   const [forgot, setForgot] = useState(null); // email to prefill, or null
+  const [registering, setRegistering] = useState(false);
   function pick(r) { chosenRole = r; setRole(r); }
+  if (registering) return <><Register onBack={() => setRegistering(false)} /><Footer /></>;
   if (!role) {
     return (
       <>
@@ -162,6 +174,14 @@ function Login() {
             </Pressable>
           ))}
         </View>
+        <Pressable accessibilityRole="button" onPress={() => setRegistering(true)}
+          style={({ pressed }) => [styles.list, styles.row, pressed && { backgroundColor: C.fill }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>New here? Register your company</Text>
+            <Text style={styles.rowSub}>Transporters: 3 months free. Clients: always free.</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
         <Footer />
       </>
     );
@@ -190,10 +210,11 @@ function Footer() {
   );
 }
 
-// Privacy policy and support, reachable before and after sign-in (App Store 1.5 and 5.1.1, Google Play User Data).
+// Terms, privacy policy and support, reachable before and after sign-in (App Store 1.5 and 5.1.1, Google Play User Data).
 function LegalLinks() {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, flexWrap: 'wrap' }}>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${PUBLIC_SITE}/terms`)} hitSlop={10}><Text style={styles.link}>Terms of use</Text></Pressable>
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={10}><Text style={styles.link}>Privacy policy</Text></Pressable>
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL(SUPPORT_URL)} hitSlop={10}><Text style={styles.link}>Help and contact</Text></Pressable>
     </View>
@@ -205,6 +226,7 @@ function EmailLogin({ onForgot }) {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState('');
   const pw = useRef(null);
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -215,12 +237,20 @@ function EmailLogin({ onForgot }) {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
+    if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message ?? '')) {
+      setUnconfirmed(email.trim().toLowerCase());
+      return setErr('Confirm your email first: open the link we emailed you when you registered.');
+    }
     if (error) { setPassword(''); setErr(authMessage(error, 'That email and password did not match. Try again, or reset your password.')); }
+  }
+  async function resend() {
+    const { error } = await supabase.auth.resend({ type: 'signup', email: unconfirmed, options: { emailRedirectTo: SITE_URL } });
+    setErr(error ? authMessage(error, 'Wait a minute, then try again.') : `We sent a new confirmation link to ${unconfirmed}.`);
   }
 
   return (
     <>
-      <L>Sign in with the email and password your admin gave you.</L>
+      <L>Sign in with your work email and password.</L>
       <Field label="Email" value={email} onChangeText={setEmail} autoFocus autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" inputMode="email" autoComplete="username" textContentType="username"
         returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} blurOnSubmit={false} placeholder="name@company.co.za" />
@@ -231,6 +261,7 @@ function EmailLogin({ onForgot }) {
       </Pressable>
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />
+      {unconfirmed ? <Btn title="Send the confirmation email again" kind="secondary" onPress={resend} /> : null}
     </>
   );
 }

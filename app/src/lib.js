@@ -11,8 +11,8 @@ const hash = new URLSearchParams(WEB ? window.location.hash.replace(/^#/, '') : 
 export const RESET_LINK = {
   opened: hash.get('type') === 'recovery',
   error: hash.get('error_code') || hash.get('error') ? (hash.get('error_code') === 'otp_expired'
-    ? 'That reset link has expired or was already used. Ask for a new one below.'
-    : 'That reset link did not work. Ask for a new one below.') : ''
+    ? 'That email link has expired or was already used. New account? Go back and sign in to get a fresh confirmation email. Resetting your password? Ask for a new link below.'
+    : 'That email link did not work. New account? Go back and sign in to get a fresh confirmation email. Resetting your password? Ask for a new link below.') : ''
 };
 if (WEB && hash.get('error')) window.history.replaceState(null, '', window.location.pathname);
 
@@ -24,7 +24,7 @@ export const PUBLIC_SITE = 'https://fleet.tsnkunye.co.za';
 export const PRIVACY_URL = `${PUBLIC_SITE}/privacy.html`;
 export const SUPPORT_URL = `${PUBLIC_SITE}/support.html`;
 export const DELETE_URL = `${PUBLIC_SITE}/delete-account.html`;
-export const SUPPORT_EMAIL = 'tristan@tsnkunye.co.za';
+export const SUPPORT_EMAIL = 'privacy@tsnkunye.co.za';
 // When the privacy notice changes in a way people must agree to again (for example a new AI use),
 // move this date forward: everyone who agreed before it sees the consent screen once more.
 export const CONSENT_UPDATED = '2026-12-11T00:00:00Z';

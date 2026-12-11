@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
 
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const id = user.id;
-    const { data: me } = await db.from('profiles').select('role').eq('id', id).maybeSingle();
+    const { data: me } = await db.from('profiles').select('role, company_id, companies(status)').eq('id', id).maybeSingle();
 
     // Never lock TSN out of its own system.
     if (me?.role === 'admin') {
@@ -43,6 +43,17 @@ Deno.serve(async (req) => {
 
     // 2. Take the name and contact details off the profile that business records still point to.
     await db.from('profiles').update({ full_name: 'Deleted user', phone: null }).eq('id', id);
+
+    // A company registered through public sign-up that was never approved, with nobody else in it,
+    // goes too: its details are only this person's registration.
+    const coStatus = (me as any)?.companies?.status;
+    if (me?.company_id && ['pending', 'rejected'].includes(coStatus)) {
+      const { count } = await db.from('profiles').select('id', { count: 'exact', head: true }).eq('company_id', me.company_id).neq('id', id);
+      if (!count) {
+        await db.from('profiles').update({ company_id: null }).eq('id', id);
+        await db.from('companies').delete().eq('id', me.company_id);
+      }
+    }
 
     // 3. Delete the login. A hard delete works when no business records point at the person.
     //    Otherwise a soft delete removes the email, phone, password and sign-in identities for good

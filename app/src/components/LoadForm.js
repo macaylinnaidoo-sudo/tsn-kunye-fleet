@@ -81,6 +81,12 @@ export default function LoadForm({ mode, profile, onDone }) {
   const [km, setKm] = useState(null);
   const [quote, setQuote] = useState(null);   // { price, rate_note } or {} when no rate is set
   const [agreed, setAgreed] = useState('');
+  // Control room only: its own customers, who are not on the platform.
+  const own = mode !== 'client' && profile.role === 'dispatcher';
+  const [customers, setCustomers] = useState([]);
+  const [customer, setCustomer] = useState(null);       // id of an own customer
+  const [newCust, setNewCust] = useState(null);         // { name, contact_name, phone, email } while adding one
+  const billTo = other || customer || (newCust?.name?.trim() ? 'new' : null);
 
   // Road distance (free OSRM router; falls back to 1.3x the straight line), then the transporter's price.
   useEffect(() => {
@@ -106,28 +112,37 @@ export default function LoadForm({ mode, profile, onDone }) {
 
   useEffect(() => {
     setQuote(null);
-    if (km == null || !other) return undefined;
+    if (km == null || !billTo) return undefined;
     let live = true;
     const transporter = mode === 'client' ? other : profile.company_id;
-    const client = mode === 'client' ? profile.company_id : other;
+    const client = mode === 'client' ? profile.company_id : (other || null);
     if (!transporter) { setQuote({}); return undefined; }
     supabase.rpc('quote_price', { p_transporter: transporter, p_client: client, p_km: km, p_tonnes: weight ? Number(weight) || 0 : 0 })
       .then(({ data }) => live && setQuote(data?.[0] ?? {}));
     return () => { live = false; };
-  }, [km, other, weight, mode]);
+  }, [km, other, billTo, weight, mode]);
 
   // A client books with a transporter; the control room or admin books for a client.
   const otherKind = mode === 'client' ? 'transporter' : 'client';
   useEffect(() => {
     supabase.from('companies').select('id, name, kind').eq('kind', otherKind).order('name').then(({ data }) => {
       setCompanies(data ?? []);
-      if (data?.length === 1) setOther(data[0].id);
+      if (data?.length === 1 && !own) setOther(data[0].id);
     });
-  }, [otherKind]);
+    if (own) {
+      supabase.from('customers').select('id, name').eq('transporter_id', profile.company_id).eq('archived', false).order('name')
+        .then(({ data }) => setCustomers(data ?? []));
+    }
+  }, [otherKind, own, profile.company_id]);
+
+  function choose(kind, id) {
+    setNewCust(null);
+    if (kind === 'client') { setOther(id); setCustomer(null); } else { setCustomer(id); setOther(null); }
+  }
 
   async function save() {
     if (!pickup || !drop) return setErr('Set both the pickup and the drop-off address.');
-    if (!other) return setErr(`Choose the ${otherKind}.`);
+    if (!billTo) return setErr(own ? 'Choose the customer, or add a new one.' : `Choose the ${otherKind}.`);
     let pickup_at = null;
     if (when.trim()) {
       const d = new Date(when.trim().replace(' ', 'T'));
@@ -135,9 +150,19 @@ export default function LoadForm({ mode, profile, onDone }) {
       pickup_at = d.toISOString();
     }
     setBusy(true);
+    let customer_id = customer;
+    if (own && !other && !customer && newCust) {
+      const c = Object.fromEntries(Object.entries(newCust).map(([k, v]) => [k, (v ?? '').trim() || null]));
+      const { data, error } = await supabase.from('customers').insert({ transporter_id: profile.company_id, ...c }).select('id, name').single();
+      if (error) { setBusy(false); return setErr('Could not save the customer. ' + error.message); }
+      customer_id = data.id;
+      setCustomers((l) => [...l, data].sort((a, b) => a.name.localeCompare(b.name)));
+      setCustomer(data.id); setNewCust(null);
+    }
     const row = {
       transporter_id: mode === 'client' ? other : (profile.role === 'admin' ? null : profile.company_id),
-      client_id: mode === 'client' ? profile.company_id : other,
+      client_id: mode === 'client' ? profile.company_id : (other || null),
+      customer_id: own ? customer_id : null,
       goods: goods.trim(), weight_t: weight ? Number(weight) : null, po_number: po.trim() || null, notes: notes.trim() || null,
       pickup_name: pickup.name, pickup_lat: pickup.lat, pickup_lng: pickup.lng,
       drop_name: drop.name, drop_lat: drop.lat, drop_lng: drop.lng, pickup_at, status: 'requested', distance_km: km
@@ -160,16 +185,29 @@ export default function LoadForm({ mode, profile, onDone }) {
   return (
     <View style={{ gap: 14 }}>
       <Card>
-        <L>{mode === 'client' ? 'Transporter' : 'Client'}</L>
+        <L>{mode === 'client' ? 'Transporter' : own ? 'Customer' : 'Client'}</L>
+        {own && companies.length > 0 && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Clients on TSN Fleet (they track the load and approve the POD)</Text>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {companies.map((c) => (
-            <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: other === c.id }} onPress={() => setOther(c.id)}
-              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: other === c.id ? C.red : C.line, backgroundColor: other === c.id ? C.redSoft : C.fill }}>
-              <Text style={{ fontWeight: '700', color: other === c.id ? C.redInk : C.ink }}>{c.name}</Text>
-            </Pressable>
-          ))}
-          {!companies.length && <L>No {otherKind} companies yet. An admin adds them.</L>}
+          {companies.map((c) => <Chip key={c.id} on={other === c.id} text={c.name} onPress={() => choose('client', c.id)} />)}
+          {!companies.length && !own && <L>{mode === 'client' ? 'No transporters are taking bookings yet.' : 'No client companies yet. An admin adds them.'}</L>}
         </View>
+        {own && (
+          <>
+            <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Your own customers (not on the app: you close the load after delivery)</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {customers.map((c) => <Chip key={c.id} on={customer === c.id} text={c.name} onPress={() => choose('customer', c.id)} />)}
+              <Chip on={!!newCust} text="+ New customer" onPress={() => { setOther(null); setCustomer(null); setNewCust({ name: '', contact_name: '', phone: '', email: '' }); }} />
+            </View>
+            {newCust && (
+              <View style={{ gap: 10 }}>
+                <Field label="Customer name" value={newCust.name} onChangeText={(v) => setNewCust((x) => ({ ...x, name: v }))} placeholder="Highveld Grain Co-op" />
+                <Field label="Contact person (optional)" value={newCust.contact_name} onChangeText={(v) => setNewCust((x) => ({ ...x, contact_name: v }))} />
+                <Field label="Phone (optional)" value={newCust.phone} onChangeText={(v) => setNewCust((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />
+                <Field label="Email for invoices and PODs (optional)" value={newCust.email} onChangeText={(v) => setNewCust((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
+              </View>
+            )}
+          </>
+        )}
       </Card>
       <Place label="Pickup" value={pickup} onChange={setPickup} />
       <Place label="Drop-off" value={drop} onChange={setDrop} />
@@ -202,5 +240,14 @@ export default function LoadForm({ mode, profile, onDone }) {
       <ErrorText text={err} />
       <Btn title={mode === 'client' ? 'Book truck' : 'Create load'} onPress={save} busy={busy} />
     </View>
+  );
+}
+
+function Chip({ on, text, onPress }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.red : C.line, backgroundColor: on ? C.redSoft : C.fill }}>
+      <Text style={{ fontWeight: '700', color: on ? C.redInk : C.ink }}>{text}</Text>
+    </Pressable>
   );
 }

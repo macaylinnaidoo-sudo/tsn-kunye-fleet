@@ -27,7 +27,7 @@ export default function LoadDetail({ id, profile, onBack }) {
   const ops = role === 'dispatcher' || role === 'admin';
 
   const load_ = useCallback(async () => {
-    const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name)').eq('id', id).single();
+    const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name), customer:customers(name, contact_name, phone, email)').eq('id', id).single();
     setLoad(l);
     const [{ data: ev }, { data: p }] = await Promise.all([
       supabase.from('load_events').select('*').eq('load_id', id).order('at'),
@@ -78,6 +78,14 @@ export default function LoadDetail({ id, profile, onBack }) {
     setBusy(false); load_();
   }
 
+  // Loads for the control room's own customers have no client on the app to approve the POD.
+  async function close() {
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('loads').update({ status: 'approved' }).eq('id', id);
+    setBusy(false);
+    if (error) setErr(error.message); else load_();
+  }
+
   async function cancel() {
     setBusy(true);
     await supabase.from('loads').update({ status: 'cancelled' }).eq('id', id);
@@ -103,7 +111,9 @@ export default function LoadDetail({ id, profile, onBack }) {
         <StatusPill status={load.status} />
       </View>
       <L>{[load.ref, load.po_number, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? `pickup ${timeOf(load.pickup_at)}` : null].filter(Boolean).join(' · ')}</L>
-      <L>Client: {load.client?.name ?? 'None'} · Transporter: {load.transporter?.name}</L>
+      <L>{load.customer ? `Customer: ${load.customer.name} (your own customer)` : `Client: ${load.client?.name ?? 'None'}`} · Transporter: {load.transporter?.name}</L>
+      {ops && load.customer && (load.customer.contact_name || load.customer.phone || load.customer.email)
+        ? <L>{[load.customer.contact_name, load.customer.phone, load.customer.email].filter(Boolean).join(' · ')}</L> : null}
       {profile?.role !== 'driver' && (load.quoted_price != null || load.distance_km != null) && (
         <L>{[load.distance_km != null ? `${Number(load.distance_km).toLocaleString('en-ZA')} km` : null,
           load.quoted_price != null ? `${rand(load.quoted_price)} excl. VAT (${load.price_note === 'Agreed price' ? 'agreed price' : load.price_note === 'Your agreed rate' ? 'client rate' : 'standard rate'})` : 'Price to be confirmed'].filter(Boolean).join(' · ')}</L>
@@ -164,6 +174,13 @@ export default function LoadDetail({ id, profile, onBack }) {
               <Btn title="Dispute" kind="secondary" onPress={() => decide('disputed')} busy={busy} />
             </View>
           )}
+        </Card>
+      )}
+
+      {ops && !load.client_id && load.status === 'delivered' && (
+        <Card>
+          <L>No client on the app approves this load. Check the POD, then close it.</L>
+          <Btn title="Mark delivery complete" onPress={close} busy={busy} />
         </Card>
       )}
 

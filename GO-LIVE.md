@@ -163,3 +163,14 @@ What it does: every transporter gets an EFT reference (TSNF-0001), a 90 day free
 - Address search uses OpenStreetMap's free service, fine for pilot volumes only.
 - Supabase's free plan pauses a project after a week without use and has no daily backups.
 - Not in the POC: payments and escrow, the marketplace, contracts, ratings, recovery partners, tracker integrations.
+
+## Trip costing and document checks
+
+1. Run `supabase/migrations/20261213000000_trip_costing_and_documents.sql` in the SQL editor (after the rate cards migration).
+   It adds the diesel price table (seeded with December 2026), costing settings, driver and truck files, per-load tolls,
+   the documents table and the private `documents` bucket.
+2. Deploy the edge function `doc-check` (same settings as `pod-check`: "Verify JWT with legacy secret" OFF). It uses the
+   existing `ANTHROPIC_API_KEY`. Optional `DOC_CHECK_MODEL` secret to use a stronger model for documents.
+3. Redeploy `admin-users`: the control room can now add drivers to its own company and reset its own drivers' passwords.
+4. Each month, after the first-Wednesday fuel price announcement, an admin enters the new diesel 50ppm prices
+   (inland and coast) under Admin > Diesel.

@@ -39,11 +39,21 @@ Deno.serve(async (req) => {
     });
     const { data: { user } } = await userDb.auth.getUser();
     if (!user) return json({ error: 'Sign in first' }, 401);
-    const { data: me } = await userDb.from('profiles').select('role').eq('id', user.id).single();
-    if (me?.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
-
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: me } = await userDb.from('profiles').select('role, company_id').eq('id', user.id).single();
     const body = await req.json();
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+    // A transporter's control room may add drivers to its own company and reset its own drivers' passwords.
+    if (me?.role === 'dispatcher' && me.company_id) {
+      if (body.action === 'create') {
+        body.role = 'driver';
+        body.company_id = me.company_id;
+        body.email = '';
+      } else if (body.action === 'reset') {
+        const { data: target } = await db.from('profiles').select('role, company_id').eq('id', body.id).maybeSingle();
+        if (target?.role !== 'driver' || target.company_id !== me.company_id) return json({ error: 'You can only reset your own drivers' }, 403);
+      } else return json({ error: 'Only an admin can do that' }, 403);
+    } else if (me?.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
 
     if (body.action === 'create') {
       const email = String(body.email ?? '').trim().toLowerCase();

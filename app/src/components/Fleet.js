@@ -1,0 +1,333 @@
+// Fleet: a transporter's drivers and trucks, what each costs to run, and their documents.
+// Used in the control room (Fleet tab) and by admins under Companies.
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { supabase, C, FONT, toE164, isValidPhone } from '../lib';
+import { Btn, Card, ErrorText, Field, L, Notice, Pill } from '../ui';
+import Documents, { DRIVER_DOCS, TRUCK_DOCS, docState } from './Documents';
+import { rand } from './RateCards';
+
+const num = (s) => (s == null || String(s).trim() === '' ? null : Number(String(s).replace(/\s/g, '').replace(',', '.')));
+const str = (v) => (v == null ? '' : String(v));
+const REQUIRED_DRIVER = ['drivers_licence', 'prdp', 'id_document'];
+const REQUIRED_TRUCK = ['licence_disc', 'registration_certificate', 'operator_card'];
+
+function Choice({ items, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {items.map(([k, label]) => (
+        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
+          style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.fill }}>
+          <Text style={{ fontWeight: '600', color: value === k ? C.redInk : C.ink }}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const Row = ({ children }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
+const Cell = ({ children }) => <View style={{ flexGrow: 1, flexBasis: 150 }}>{children}</View>;
+const Title = ({ children }) => <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>{children}</Text>;
+
+// Editable file (driver_details or truck_details). fields: [column, label, kind ('num' | 'int' | 'date' | 'text'), placeholder]
+function FileEditor({ table, keyCol, keyVal, companyId, row, fields, onSaved, keepIfEmpty = [] }) {
+  const [v, setV] = useState({});
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setV(Object.fromEntries(fields.map(([k]) => [k, str(row?.[k])]))); }, [row]); // eslint-disable-line react-hooks/exhaustive-deps
+  const from = row?.filled_from_docs ?? {};
+
+  async function save() {
+    setErr(''); setOk('');
+    const rec = { [keyCol]: keyVal, company_id: companyId, updated_at: new Date().toISOString() };
+    for (const [k, label, kind] of fields) {
+      const raw = (v[k] ?? '').trim();
+      if (kind === 'num' || kind === 'int') {
+        const n = num(raw);
+        if (n != null && (isNaN(n) || n < 0)) return setErr(`${label}: use a number, like 28.50.`);
+        if (n == null && keepIfEmpty.includes(k)) continue;
+        rec[k] = n == null ? null : kind === 'int' ? Math.round(n) : n;
+      } else if (kind === 'date') {
+        if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return setErr(`${label}: use the format 2027-03-31.`);
+        rec[k] = raw || null;
+      } else rec[k] = raw || null;
+    }
+    setBusy(true);
+    const { data, error } = await supabase.from(table).upsert(rec).select().single();
+    setBusy(false);
+    if (error) return setErr('Could not save. ' + error.message);
+    setOk('Saved.'); onSaved?.(data);
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Row>
+        {fields.map(([k, label, kind, ph]) => (
+          <Cell key={k}>
+            <Field label={label} value={v[k] ?? ''} onChangeText={(t) => setV((x) => ({ ...x, [k]: t }))} placeholder={ph}
+              keyboardType={kind === 'num' || kind === 'int' ? 'decimal-pad' : 'default'} autoCapitalize={kind === 'text' ? 'characters' : 'none'}
+              hint={from[k] ? 'Filled from document' : undefined} />
+          </Cell>
+        ))}
+      </Row>
+      <ErrorText text={err} />
+      <Notice text={ok} />
+      <Btn title="Save" onPress={save} busy={busy} />
+    </View>
+  );
+}
+
+// ---------- Costing defaults ----------
+function CostSettings({ companyId }) {
+  const [row, setRow] = useState(null);
+  const [zone, setZone] = useState('inland');
+  const [diesel, setDiesel] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const load = useCallback(async () => {
+    const [{ data: s }, { data: p }] = await Promise.all([
+      supabase.from('cost_settings').select('*').eq('company_id', companyId).maybeSingle(),
+      supabase.rpc('diesel_price', { p_company: companyId })
+    ]);
+    setRow(s); setZone(s?.fuel_zone ?? 'inland'); setDiesel(p?.[0] ?? null); setLoaded(true);
+  }, [companyId]);
+  useEffect(() => { load(); }, [load]);
+  if (!loaded) return <L>Loading costs…</L>;
+
+  async function saveZone(z) {
+    setZone(z);
+    await supabase.from('cost_settings').upsert({ company_id: companyId, fuel_zone: z, updated_at: new Date().toISOString() });
+    load();
+  }
+  return (
+    <Card style={{ gap: 12 }}>
+      <Title>Running costs</Title>
+      <L>Used to work out what each load costs you and your margin. Drivers and trucks can have their own figures below; these are the defaults.</L>
+      <L>Diesel price area</L>
+      <Choice items={[['inland', 'Inland (Gauteng)'], ['coastal', 'Coast']]} value={zone} onChange={saveZone} />
+      {diesel ? <Pill text={`${diesel.label}: ${rand(diesel.price)} per litre`} tone="mut" /> : <Pill text="No diesel price on file yet" tone="warn" />}
+      <FileEditor table="cost_settings" keyCol="company_id" keyVal={companyId} companyId={companyId} row={row} onSaved={load}
+        keepIfEmpty={['default_l_per_100km', 'default_maint_per_km', 'default_driver_per_day', 'km_per_driver_day', 'empty_return_pct']}
+        fields={[
+          ['diesel_price_override', 'Your own diesel price (R/litre, optional)', 'num', 'e.g. fuel card price'],
+          ['default_l_per_100km', 'Fuel use (litres per 100 km)', 'num', '38'],
+          ['default_maint_per_km', 'Maintenance and tyres (R per km)', 'num', '2.50'],
+          ['default_driver_per_day', 'Driver cost per day (R)', 'num', '900'],
+          ['km_per_driver_day', 'Km a driver covers in a day', 'int', '600'],
+          ['empty_return_pct', 'Trips that come back empty (%)', 'int', '0 to 100']
+        ]} />
+    </Card>
+  );
+}
+
+// ---------- Drivers ----------
+function DriverCard({ d, companyId, isAdmin, docs }) {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState(null);
+  const loadFile = useCallback(async () => {
+    const { data } = await supabase.from('driver_details').select('*').eq('driver_id', d.id).maybeSingle();
+    setFile(data);
+  }, [d.id]);
+  useEffect(() => { if (open) loadFile(); }, [open, loadFile]);
+  const ok = (t) => docState(docs.find((x) => x.driver_id === d.id && x.doc_type === t)).tone === 'ok';
+  // A foreign driver's passport stands in for the SA ID.
+  const attention = REQUIRED_DRIVER.filter((t) => !ok(t) && !(t === 'id_document' && ok('passport'))).length;
+
+  return (
+    <Card style={{ gap: 10 }}>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{d.full_name || 'Driver'}</Text>
+          {d.phone ? <L>{d.phone}</L> : null}
+        </View>
+        <Pill text={attention ? `${attention} document${attention > 1 ? 's' : ''} to sort out` : 'Documents in order'} tone={attention ? 'warn' : 'ok'} />
+        <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
+      </Pressable>
+      {open && (
+        <View style={{ gap: 14 }}>
+          <L>Pay (used for trip costing)</L>
+          <FileEditor table="driver_details" keyCol="driver_id" keyVal={d.id} companyId={companyId} row={file} onSaved={setFile}
+            fields={[['pay_per_day', 'Pay per day on the road (R)', 'num', '900'], ['pay_per_km', 'Pay per km (R, optional)', 'num', '0']]} />
+          <L>Documents. The AI checks each one is the right document, readable, in date and this driver's.</L>
+          <Documents companyId={companyId} owner={{ driver_id: d.id }} types={DRIVER_DOCS} isAdmin={isAdmin} onFilled={loadFile} />
+          <L>Driver details (filled in from accepted documents, you can correct them)</L>
+          <FileEditor table="driver_details" keyCol="driver_id" keyVal={d.id} companyId={companyId} row={file} onSaved={setFile}
+            fields={[
+              ['id_number', 'ID number', 'text'], ['date_of_birth', 'Date of birth', 'date', 'YYYY-MM-DD'],
+              ['licence_number', 'Licence number', 'text'], ['licence_codes', 'Licence codes', 'text', 'EC'],
+              ['licence_expiry', 'Licence expiry', 'date', 'YYYY-MM-DD'], ['prdp_categories', 'PrDP categories', 'text', 'G'],
+              ['prdp_expiry', 'PrDP expiry', 'date', 'YYYY-MM-DD'], ['passport_number', 'Passport number', 'text'],
+              ['passport_expiry', 'Passport expiry', 'date', 'YYYY-MM-DD']
+            ]} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function AddDriver({ companyId, onAdded }) {
+  const [f, setF] = useState({ full_name: '', phone: '', pay_per_day: '', pay_per_km: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState(null);
+  const [adding, setAdding] = useState(false);
+
+  async function create() {
+    setErr('');
+    if (!f.full_name.trim()) return setErr('Enter the driver\'s full name, as on their licence.');
+    if (!isValidPhone(toE164(f.phone))) return setErr('Enter the driver\'s cell number.');
+    const perDay = num(f.pay_per_day), perKm = num(f.pay_per_km);
+    if ([perDay, perKm].some((n) => n != null && (isNaN(n) || n < 0))) return setErr('Pay: use numbers only, like 900.');
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-users', { body: { action: 'create', role: 'driver', full_name: f.full_name.trim(), phone: f.phone, company_id: companyId } });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error ?? msg; } catch {}
+      setBusy(false); return setErr(msg);
+    }
+    if (perDay != null || perKm != null) {
+      await supabase.from('driver_details').upsert({ driver_id: data.id, company_id: companyId, pay_per_day: perDay, pay_per_km: perKm });
+    }
+    setBusy(false);
+    setIssued({ name: f.full_name.trim(), phone: data.phone, password: data.password });
+    setF({ full_name: '', phone: '', pay_per_day: '', pay_per_km: '' }); setAdding(false);
+    onAdded();
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      {issued && (
+        <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>Login ready for {issued.name}</Text>
+          <Text style={{ fontSize: 16, color: C.ok }} selectable>Cell number: {issued.phone}</Text>
+          {issued.password ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text> : null}
+          <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to the driver yourself, privately. Next, open the driver below and add their licence, PrDP and ID.</Text>
+          <Btn title="Done" kind="secondary" onPress={() => setIssued(null)} />
+        </Card>
+      )}
+      {!adding ? <Btn title="Add a driver" onPress={() => setAdding(true)} /> : (
+        <Card style={{ gap: 10 }}>
+          <Row>
+            <Cell><Field label="Full name (as on licence)" value={f.full_name} onChangeText={(t) => setF((x) => ({ ...x, full_name: t }))} /></Cell>
+            <Cell><Field label="Cell number (their login)" value={f.phone} onChangeText={(t) => setF((x) => ({ ...x, phone: t }))} keyboardType="phone-pad" placeholder="082 123 4567" /></Cell>
+            <Cell><Field label="Pay per day on the road (R)" value={f.pay_per_day} onChangeText={(t) => setF((x) => ({ ...x, pay_per_day: t }))} keyboardType="decimal-pad" placeholder="900" /></Cell>
+            <Cell><Field label="Pay per km (R, optional)" value={f.pay_per_km} onChangeText={(t) => setF((x) => ({ ...x, pay_per_km: t }))} keyboardType="decimal-pad" placeholder="0" /></Cell>
+          </Row>
+          <ErrorText text={err} />
+          <Btn title="Create driver login" onPress={create} busy={busy} />
+          <Btn title="Cancel" kind="ghost" onPress={() => { setAdding(false); setErr(''); }} />
+        </Card>
+      )}
+    </View>
+  );
+}
+
+// ---------- Trucks ----------
+function TruckCard({ t, companyId, isAdmin, docs }) {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState(null);
+  const loadFile = useCallback(async () => {
+    const { data } = await supabase.from('truck_details').select('*').eq('truck_id', t.id).maybeSingle();
+    setFile(data);
+  }, [t.id]);
+  useEffect(() => { if (open) loadFile(); }, [open, loadFile]);
+  const attention = REQUIRED_TRUCK.filter((k) => docState(docs.find((x) => x.truck_id === t.id && x.doc_type === k)).tone !== 'ok').length;
+
+  return (
+    <Card style={{ gap: 10 }}>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{t.reg}</Text>
+          <L>{t.kind}</L>
+        </View>
+        <Pill text={attention ? `${attention} document${attention > 1 ? 's' : ''} to sort out` : 'Documents in order'} tone={attention ? 'warn' : 'ok'} />
+        <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
+      </Pressable>
+      {open && (
+        <View style={{ gap: 14 }}>
+          <L>Running costs (leave empty to use your defaults)</L>
+          <FileEditor table="truck_details" keyCol="truck_id" keyVal={t.id} companyId={companyId} row={file} onSaved={setFile}
+            fields={[['l_per_100km', 'Fuel use (litres per 100 km)', 'num', '38'], ['maint_per_km', 'Maintenance and tyres (R per km)', 'num', '2.50']]} />
+          <L>Documents. The AI checks each one is the right document, readable, in date and for {t.reg}.</L>
+          <Documents companyId={companyId} owner={{ truck_id: t.id }} types={TRUCK_DOCS} isAdmin={isAdmin} onFilled={loadFile} />
+          <L>Truck details (filled in from accepted documents, you can correct them)</L>
+          <FileEditor table="truck_details" keyCol="truck_id" keyVal={t.id} companyId={companyId} row={file} onSaved={setFile}
+            fields={[
+              ['make', 'Make', 'text'], ['model', 'Model', 'text'], ['year', 'Year', 'int'], ['vin', 'VIN', 'text'],
+              ['engine_number', 'Engine number', 'text'], ['gvm_kg', 'GVM (kg)', 'int'], ['tare_kg', 'Tare (kg)', 'int'],
+              ['licence_disc_expiry', 'Licence disc expiry', 'date', 'YYYY-MM-DD'], ['roadworthy_date', 'Roadworthy date', 'date', 'YYYY-MM-DD'],
+              ['operator_card_expiry', 'Operator card expiry', 'date', 'YYYY-MM-DD'], ['insurer', 'Insurer', 'text'],
+              ['insurance_expiry', 'Insurance expiry', 'date', 'YYYY-MM-DD']
+            ]} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function AddTruck({ companyId, onAdded }) {
+  const [reg, setReg] = useState('');
+  const [kind, setKind] = useState('');
+  const [err, setErr] = useState('');
+  async function add() {
+    setErr('');
+    if (!reg.trim()) return setErr('Enter the registration.');
+    const { error } = await supabase.from('trucks').insert({ company_id: companyId, reg: reg.trim().toUpperCase(), ...(kind.trim() ? { kind: kind.trim() } : {}) });
+    if (error) return setErr('Could not add. ' + error.message);
+    setReg(''); setKind(''); onAdded();
+  }
+  return (
+    <Card style={{ gap: 10 }}>
+      <Row>
+        <Cell><Field label="Registration" value={reg} onChangeText={setReg} autoCapitalize="characters" placeholder="GP 42 KL" /></Cell>
+        <Cell><Field label="Type (optional)" value={kind} onChangeText={setKind} placeholder="Tri-axle flatbed" /></Cell>
+      </Row>
+      <ErrorText text={err} />
+      <Btn title="Add truck" kind="secondary" onPress={add} />
+    </Card>
+  );
+}
+
+export default function Fleet({ company, profile }) {
+  const [part, setPart] = useState('drivers');
+  const [drivers, setDrivers] = useState([]);
+  const [trucks, setTrucks] = useState([]);
+  const [docs, setDocs] = useState([]);
+  const isAdmin = profile?.role === 'admin';
+  const refresh = useCallback(async () => {
+    const [{ data: d }, { data: t }, { data: x }] = await Promise.all([
+      supabase.from('profiles').select('id, full_name, phone').eq('role', 'driver').eq('company_id', company.id).order('full_name'),
+      supabase.from('trucks').select('*').eq('company_id', company.id).order('reg'),
+      supabase.from('documents').select('id, driver_id, truck_id, doc_type, status, expires_on, override_note, created_at').eq('company_id', company.id).order('created_at', { ascending: false })
+    ]);
+    setDrivers(d ?? []); setTrucks(t ?? []); setDocs(x ?? []);
+  }, [company.id]);
+  useEffect(() => {
+    refresh();
+    const ch = supabase.channel(`fleet-docs-${company.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'documents', filter: `company_id=eq.${company.id}` }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [refresh, company.id]);
+
+  return (
+    <View style={{ gap: 12 }}>
+      <Choice items={[['drivers', `Drivers (${drivers.length})`], ['trucks', `Trucks (${trucks.length})`], ['costs', 'Running costs']]} value={part} onChange={setPart} />
+      {part === 'drivers' && (
+        <View style={{ gap: 10 }}>
+          <AddDriver companyId={company.id} onAdded={refresh} />
+          {drivers.map((d) => <DriverCard key={d.id} d={d} companyId={company.id} isAdmin={isAdmin} docs={docs} />)}
+          {!drivers.length && <L>No drivers yet.</L>}
+        </View>
+      )}
+      {part === 'trucks' && (
+        <View style={{ gap: 10 }}>
+          <AddTruck companyId={company.id} onAdded={refresh} />
+          {trucks.map((t) => <TruckCard key={t.id} t={t} companyId={company.id} isAdmin={isAdmin} docs={docs} />)}
+          {!trucks.length && <L>No trucks yet.</L>}
+        </View>
+      )}
+      {part === 'costs' && <CostSettings companyId={company.id} />}
+    </View>
+  );
+}

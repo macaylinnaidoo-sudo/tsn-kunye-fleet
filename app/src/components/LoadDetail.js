@@ -5,6 +5,7 @@ import { rand } from './RateCards';
 import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
+import TripCost from './TripCost';
 
 const EVENT = {
   assigned: 'Driver assigned', arrived_pickup: 'Arrived at pickup', departed_pickup: 'Left pickup',
@@ -108,6 +109,8 @@ export default function LoadDetail({ id, profile, onBack }) {
           load.quoted_price != null ? `${rand(load.quoted_price)} excl. VAT (${load.price_note === 'Agreed price' ? 'agreed price' : load.price_note === 'Your agreed rate' ? 'client rate' : 'standard rate'})` : 'Price to be confirmed'].filter(Boolean).join(' · ')}</L>
       )}
 
+      {ops && <TripCost loadId={id} refreshKey={load.updated_at} />}
+
       {loc && ['assigned', 'at_pickup', 'in_transit', 'at_drop'].includes(load.status) && (
         <FleetMap height={260} points={[{ key: 'd', lat: loc.lat, lng: loc.lng, title: `${load.driver?.full_name ?? 'Driver'}${load.trucks?.reg ? `, ${load.trucks.reg}` : ''}`, subtitle: `Updated ${ago(loc.updated_at)}` }]} />
       )}
@@ -125,7 +128,7 @@ export default function LoadDetail({ id, profile, onBack }) {
           <L>Assign driver and truck</L>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {drivers.map((d) => <Chip key={d.id} on={pick.driver === d.id} text={d.full_name || 'Driver'} onPress={() => setPick((p) => ({ ...p, driver: d.id }))} />)}
-            {!drivers.length && <L>No drivers yet. An admin adds them under Users.</L>}
+            {!drivers.length && <L>No drivers yet. Add them under Fleet.</L>}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {trucks.map((t) => <Chip key={t.id} on={pick.truck === t.id} text={t.reg} onPress={() => setPick((p) => ({ ...p, truck: t.id }))} />)}

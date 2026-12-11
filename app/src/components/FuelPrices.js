@@ -27,7 +27,8 @@ export default function FuelPrices() {
     if (!/^\d{4}-\d{2}-01$/.test(month)) return setErr('Month: use the first day, like 2027-01-01.');
     const i = Number(inland.replace(',', '.')), c = Number(coastal.replace(',', '.'));
     if (!(i > 0) || !(c > 0)) return setErr('Enter both prices in rand per litre, like 30.66.');
-    const src = source.trim() || 'Official diesel 50ppm price';
+    if (!source.trim()) return setErr('Say which official DMPR document the prices come from.');
+    const src = source.trim();
     const { error } = await supabase.from('fuel_prices').upsert([
       { month, zone: 'inland', diesel_50ppm: i, source: src, updated_at: new Date().toISOString() },
       { month, zone: 'coastal', diesel_50ppm: c, source: src, updated_at: new Date().toISOString() }
@@ -41,13 +42,13 @@ export default function FuelPrices() {
   return (
     <View style={{ gap: 12 }}>
       <Card style={{ gap: 10 }}>
-        <L>Diesel 50ppm price for the month, in rand per litre. Prices change on the first Wednesday of each month.</L>
+        <L>Official DMPR prices only: the Fuel Price Schedule in the month's ZIP on dmpr.gov.za (Fuel Prices page), diesel 0.005% wholesale. Inland is Gauteng zone 9C, coast is zone 1A. Prices change on the first Wednesday of each month.</L>
         <Field label="Month (first day)" value={month} onChangeText={setMonth} placeholder="2027-01-01" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          <View style={{ flexGrow: 1, flexBasis: 140 }}><Field label="Inland (Gauteng)" value={inland} onChangeText={setInland} keyboardType="decimal-pad" placeholder="30.66" /></View>
-          <View style={{ flexGrow: 1, flexBasis: 140 }}><Field label="Coast" value={coastal} onChangeText={setCoastal} keyboardType="decimal-pad" placeholder="29.79" /></View>
+          <View style={{ flexGrow: 1, flexBasis: 140 }}><Field label="Inland (Gauteng 9C)" value={inland} onChangeText={setInland} keyboardType="decimal-pad" placeholder="30.66" /></View>
+          <View style={{ flexGrow: 1, flexBasis: 140 }}><Field label="Coast (zone 1A)" value={coastal} onChangeText={setCoastal} keyboardType="decimal-pad" placeholder="29.79" /></View>
         </View>
-        <Field label="Source (optional)" value={source} onChangeText={setSource} placeholder="Official announcement, 6 Jan 2027" />
+        <Field label="Official source" value={source} onChangeText={setSource} placeholder="DMPR Fuel Price Schedule, 6 Jan 2027" />
         <ErrorText text={err} />
         <Notice text={ok} />
         <Btn title="Save prices" onPress={save} />

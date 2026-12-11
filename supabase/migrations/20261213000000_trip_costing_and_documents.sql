@@ -15,7 +15,7 @@
 create table if not exists public.fuel_prices (
   month date not null check (extract(day from month) = 1),
   zone text not null check (zone in ('inland', 'coastal')),
-  diesel_50ppm numeric(6,2) not null check (diesel_50ppm > 0),   -- R per litre, incl. VAT, wholesale
+  diesel_50ppm numeric(6,2) not null check (diesel_50ppm > 0),   -- R per litre, official DMPR wholesale 0.005% diesel
   source text,
   updated_at timestamptz not null default now(),
   primary key (month, zone)
@@ -27,10 +27,11 @@ drop policy if exists fuel_prices_admin on public.fuel_prices;
 create policy fuel_prices_admin on public.fuel_prices for all to authenticated
   using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 
--- Starting point. TSN updates this each month after the first-Wednesday announcement.
+-- Official DMPR prices only (Fuel Price Schedule in the monthly ZIP on dmpr.gov.za): inland = Gauteng zone 9C,
+-- coast = zone 1A. TSN updates this each month after the first-Wednesday adjustment.
 insert into public.fuel_prices (month, zone, diesel_50ppm, source) values
-  ('2026-12-01', 'inland', 30.66, 'Diesel 50ppm wholesale, effective 2 Dec 2026 (check against the official announcement)'),
-  ('2026-12-01', 'coastal', 29.79, 'Diesel 50ppm wholesale, effective 2 Dec 2026 (check against the official announcement)')
+  ('2026-12-01', 'inland', 30.66, 'Official DMPR Fuel Price Schedule, 2 Dec 2026: diesel 0.005% wholesale, Gauteng zone 9C, 3065.88 c/l'),
+  ('2026-12-01', 'coastal', 29.79, 'Official DMPR Fuel Price Schedule, 2 Dec 2026: diesel 0.005% wholesale, coastal zone 1A, 2978.68 c/l')
 on conflict (month, zone) do nothing;
 
 -- ---------- A transporter's costing defaults ----------

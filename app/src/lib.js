@@ -11,8 +11,8 @@ const hash = new URLSearchParams(WEB ? window.location.hash.replace(/^#/, '') : 
 export const RESET_LINK = {
   opened: hash.get('type') === 'recovery',
   error: hash.get('error_code') || hash.get('error') ? (hash.get('error_code') === 'otp_expired'
-    ? 'That reset link has expired or was already used. Ask for a new one below.'
-    : 'That reset link did not work. Ask for a new one below.') : ''
+    ? 'That email link has expired or was already used. New account? Go back and sign in to get a fresh confirmation email. Resetting your password? Ask for a new link below.'
+    : 'That email link did not work. New account? Go back and sign in to get a fresh confirmation email. Resetting your password? Ask for a new link below.') : ''
 };
 if (WEB && hash.get('error')) window.history.replaceState(null, '', window.location.pathname);
 

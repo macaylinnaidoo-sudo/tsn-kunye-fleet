@@ -47,10 +47,10 @@ function BottomBar({ tabs, value, onChange }) {
           return (
             <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge}` : label}
               onPress={() => onChange(k)}
-              style={({ pressed }) => [{ flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6,
+              style={({ pressed }) => [{ flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: tabs.length > 5 ? 2 : 6,
                 backgroundColor: on ? C.redSoft : 'transparent' }, pressed && { opacity: 0.7 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: on ? '700' : '500', color: on ? C.redInk : C.ink, fontFamily: FONT }}>{label}</Text>
+                <Text numberOfLines={1} style={{ fontSize: tabs.length > 5 ? 12 : 14, fontWeight: on ? '700' : '500', color: on ? C.redInk : C.ink, fontFamily: FONT }}>{label}</Text>
                 {badge ? (
                   <Text style={{ minWidth: 20, paddingHorizontal: 6, height: 20, lineHeight: 20, borderRadius: 10, overflow: 'hidden', textAlign: 'center',
                     fontSize: 12, fontWeight: '700', color: C.onRed, backgroundColor: C.red, fontFamily: FONT }}>{badge}</Text>
@@ -73,7 +73,7 @@ export function LoadRow({ load, onPress, extra }) {
         <StatusPill status={load.status} />
       </View>
       <Text style={{ fontSize: 15, color: C.mut }}>
-        {[load.ref, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? timeOf(load.pickup_at) : null,
+        {[load.ref, load.customer?.name ?? load.client?.name, load.goods, load.weight_t ? `${load.weight_t} t` : null, load.pickup_at ? timeOf(load.pickup_at) : null,
           load.driver?.full_name ? `Driver: ${load.driver.full_name}` : null].filter(Boolean).join(' · ')}
       </Text>
       {extra}

@@ -84,6 +84,9 @@ Deno.serve(async (req) => {
     });
     const { data: visible } = await userDb.from('documents').select('id').eq('id', document_id).maybeSingle();
     if (!visible) return json({ error: 'Document not found' }, 404);
+    // Daily cap per company (platform_settings), so a misused account cannot run up AI costs.
+    const { data: allowed } = await userDb.rpc('ai_take', { p_kind: 'doc' });
+    if (!allowed) return json({ error: 'Daily document check limit reached. Try again tomorrow, or ask TSN Kunye.' }, 429);
 
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: doc } = await db.from('documents').select('*').eq('id', document_id).single();

@@ -9,6 +9,7 @@ import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
 import FleetMap from '../components/FleetMap';
 import Fleet from '../components/Fleet';
+import Customers from '../components/Customers';
 import { DOC_TYPES, daysUntil } from '../components/Documents';
 import { rand } from '../components/RateCards';
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
@@ -32,7 +33,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     const [{ data: l }, { data: d }, { data: i }, { data: c }, { count: t }] = await Promise.all([
-      supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)').in('status', OPEN).order('pickup_at', { nullsFirst: false }).order('created_at', { ascending: false }),
+      supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), customer:customers(name), client:companies!loads_client_id_fkey(name)').in('status', OPEN).order('pickup_at', { nullsFirst: false }).order('created_at', { ascending: false }),
       supabase.from('driver_locations').select('*, profiles(full_name)').order('updated_at', { ascending: false }),
       supabase.from('issues').select('*, profiles(full_name)').eq('status', 'open').order('created_at', { ascending: false }),
       supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
@@ -92,7 +93,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
       </View>
       <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
         ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
-        ...(myCompany ? [['fleet', 'Fleet']] : [])
+        ...(myCompany ? [['customers', 'Customers'], ['fleet', 'Fleet']] : [])
       ]} />
 
       {tab === 'loads' && (
@@ -105,7 +106,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
               : null;
             return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
           })}
-          {!loads.length && <L>No open loads. Create one under New load, or wait for a client booking.</L>}
+          {!loads.length && <L>No open loads. Create one under New load for your own customers, or wait for a client booking.</L>}
         </View>
       )}
 
@@ -153,6 +154,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
       )}
 
       {tab === 'fleet' && myCompany && <Fleet company={myCompany} profile={profile} />}
+      {tab === 'customers' && myCompany && <Customers company={myCompany} />}
 
       {tab === 'new' && <LoadForm mode="control" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
     </View>

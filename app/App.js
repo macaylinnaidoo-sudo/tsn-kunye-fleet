@@ -12,6 +12,10 @@ import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
+import { Register, FinishRegistration, AwaitingApproval } from './src/components/Signup';
+import { LegalPage, LegalLink, legalPath } from './src/components/Legal';
+
+const LEGAL = legalPath();
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -35,19 +39,25 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, brand_color, brand_logo)').eq('id', uid).single();
+    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
     if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
+  if (LEGAL) return <Shell><LegalPage which={LEGAL} onBack={() => { window.location.href = '/'; }} /></Shell>;
   if (!ready) return <Shell><L>Loading…</L></Shell>;
   if (!session) return <Shell><Login /></Shell>;
   if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
   if (!profile) return <Shell><L>Loading your account…</L></Shell>;
+  // A new login from the register form: create the company once the email is confirmed.
+  if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
   if (!profile.popia_consent_at) return <Shell><Consent uid={uid} onDone={loadProfile} /></Shell>;
   if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
+  if (['dispatcher', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
+    return <Shell><AwaitingApproval profile={profile} onRefresh={loadProfile} /></Shell>;
+  }
   if (profile.role !== 'admin' && !profile.company_id) {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
   }
@@ -129,7 +139,9 @@ let chosenRole = null;
 function Login() {
   const [role, setRole] = useState(null);
   const [forgot, setForgot] = useState(null); // email to prefill, or null
+  const [registering, setRegistering] = useState(false);
   function pick(r) { chosenRole = r; setRole(r); }
+  if (registering) return <><Register onBack={() => setRegistering(false)} /><Footer /></>;
   if (!role) {
     return (
       <>
@@ -152,6 +164,14 @@ function Login() {
             </Pressable>
           ))}
         </View>
+        <Pressable accessibilityRole="button" onPress={() => setRegistering(true)}
+          style={({ pressed }) => [styles.list, styles.row, pressed && { backgroundColor: C.fill }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>New here? Register your company</Text>
+            <Text style={styles.rowSub}>Transporters: 3 months free. Clients: always free.</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
         <Footer />
       </>
     );
@@ -174,6 +194,9 @@ function Footer() {
   return (
     <View style={{ gap: 4, marginTop: 8 }}>
       <Text style={styles.foot}>🔒 Secure, encrypted sign-in. Your data is handled under POPIA.</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+        <LegalLink which="terms">Terms of use</LegalLink><LegalLink which="privacy">Privacy policy</LegalLink>
+      </View>
       <Text style={styles.foot}>Trouble signing in? Ask your control room or your TSN Kunye contact.</Text>
     </View>
   );
@@ -184,6 +207,7 @@ function EmailLogin({ onForgot }) {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState('');
   const pw = useRef(null);
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -194,12 +218,20 @@ function EmailLogin({ onForgot }) {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
+    if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message ?? '')) {
+      setUnconfirmed(email.trim().toLowerCase());
+      return setErr('Confirm your email first: open the link we emailed you when you registered.');
+    }
     if (error) { setPassword(''); setErr(authMessage(error, 'That email and password did not match. Try again, or reset your password.')); }
+  }
+  async function resend() {
+    const { error } = await supabase.auth.resend({ type: 'signup', email: unconfirmed, options: { emailRedirectTo: SITE_URL } });
+    setErr(error ? authMessage(error, 'Wait a minute, then try again.') : `We sent a new confirmation link to ${unconfirmed}.`);
   }
 
   return (
     <>
-      <L>Sign in with the email and password your admin gave you.</L>
+      <L>Sign in with your work email and password.</L>
       <Field label="Email" value={email} onChangeText={setEmail} autoFocus autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" inputMode="email" autoComplete="username" textContentType="username"
         returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} blurOnSubmit={false} placeholder="name@company.co.za" />
@@ -210,6 +242,7 @@ function EmailLogin({ onForgot }) {
       </Pressable>
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />
+      {unconfirmed ? <Btn title="Send the confirmation email again" kind="secondary" onPress={resend} /> : null}
     </>
   );
 }
@@ -403,6 +436,9 @@ function Account({ profile, email, onClose }) {
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />
       <Text style={styles.foot}>To see or delete the data we hold about you (POPIA), ask your TSN Kunye contact.</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+        <LegalLink which="terms">Terms of use</LegalLink><LegalLink which="privacy">Privacy policy</LegalLink>
+      </View>
     </>
   );
 }
@@ -476,7 +512,8 @@ function Consent({ uid, onDone }) {
         <Text style={styles.li}>• Drivers' location, only while clocked in</Text>
         <Text style={styles.li}>• Photos of trucks and delivery notes</Text>
         <Text style={styles.li}>• Shift times, job events and approvals</Text>
-        <L>Your transporter and the client on each load can see what relates to that load. During this pilot the data is stored on servers in Europe. You can ask for your data, or ask us to delete it, at any time.</L>
+        <L>Your transporter and the client on each load can see what relates to that load. The data is stored on servers in Europe. You can ask for your data, or ask us to delete it, at any time.</L>
+        <LegalLink which="privacy">Read the privacy policy</LegalLink>
       </View>
       <Pill text="Pilot version" tone="mut" />
       <Btn title="I agree" onPress={agree} busy={busy} />

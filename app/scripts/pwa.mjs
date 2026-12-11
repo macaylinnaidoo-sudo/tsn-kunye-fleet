@@ -24,13 +24,14 @@ if (!html.includes('apple-mobile-web-app-capable')) {
       '<meta name="apple-mobile-web-app-capable" content="yes"/>',
       '<meta name="mobile-web-app-capable" content="yes"/>',
       '<meta name="apple-mobile-web-app-title" content="TSN Fleet"/>',
-      // Dark clock and battery on the light app background.
-      '<meta name="apple-mobile-web-app-status-bar-style" content="default"/>',
+      // Full-height page under the status bar. ("default" leaves an empty strip at the bottom of the home-screen app on iPhone.)
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>',
       '<meta name="format-detection" content="telephone=no"/>',
       '<link rel="preload" as="image" href="/splash-logo.png"/>',
       ...splashLinks,
-      '<style>html, body { background: #f2f2f7; overflow: hidden; }',
+      '<style>html, body { background: #f2f2f7; overflow: hidden; } html, body, #root { min-height: 100%; min-height: 100lvh; }',
       '#tsn-boot { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 22px; align-items: center; justify-content: center; background: #f2f2f7; }',
+      '#tsn-boot::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #df0000; }',
       '#tsn-boot img { width: 200px; height: 36px; object-fit: contain; }',
       '#tsn-boot i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid rgba(60,60,67,.18); border-top-color: rgba(60,60,67,.64); animation: tsn-boot-spin .8s linear infinite; }',
       '@keyframes tsn-boot-spin { to { transform: rotate(360deg); } }</style>',

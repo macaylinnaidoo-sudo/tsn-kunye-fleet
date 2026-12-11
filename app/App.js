@@ -136,6 +136,7 @@ export function Shell({ children, wide }) {
         {body}
         <PullIndicator />
         {header}
+        <StatusStrip />
         {helpRole ? <HelpChat role={helpRole} desktop={desktop} /> : null}
       </View>
     );
@@ -149,6 +150,12 @@ export function Shell({ children, wide }) {
       {helpRole ? <HelpChat role={helpRole} /> : null}
     </SafeAreaView>
   );
+}
+
+// Home-screen app on iPhone: the clock and battery are drawn in white over the top of the page,
+// so a strip in the company colour sits behind them (zero high everywhere else).
+function StatusStrip() {
+  return <View pointerEvents="none" style={styles.statusStrip} />;
 }
 
 // Pull down at the top of a page to reload it (website only; the phone app has its own).
@@ -261,6 +268,7 @@ function Boot({ text }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 22 }} accessibilityLabel={text} accessibilityRole="progressbar">
       <Glow />
+      {WEB ? <StatusStrip /> : null}
       <BrandLogo big />
       <ActivityIndicator color={C.mut} />
     </View>
@@ -738,7 +746,7 @@ function Consent({ uid, role, again, onDone }) {
 const styles = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingBottom: 96, width: '100%', alignSelf: 'center' },
   wrapDesktop: { paddingHorizontal: 32, gap: 20, paddingBottom: 64 },
-  wrapWeb: { paddingTop: 'calc(env(safe-area-inset-top) + 76px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 120px)' },
+  wrapWeb: { paddingTop: 'calc(env(safe-area-inset-top) + 76px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 176px)' },
   scrollWeb: { overscrollBehavior: 'contain' },
   header: { paddingHorizontal: 20, paddingVertical: 8, zIndex: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },
   headerWeb: { position: 'fixed', top: 0, left: 0, right: 0, paddingTop: 'calc(env(safe-area-inset-top) + 8px)',
@@ -749,6 +757,7 @@ const styles = StyleSheet.create({
   logoBig: { width: 200, height: 36 },
   brandLogo: { width: 160, height: 40 },
   brandLogoBig: { width: 220, height: 64 },
+  statusStrip: { position: 'fixed', top: 0, left: 0, right: 0, height: 'env(safe-area-inset-top)', backgroundColor: C.redDark, zIndex: 40 },
   pullWrap: { position: 'fixed', top: 'calc(env(safe-area-inset-top) + 64px)', left: 0, right: 0, alignItems: 'center', zIndex: 11 },
   pull: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.rim },
   pullRing: { width: 20, height: 20, borderRadius: 10, borderWidth: 2.5, borderColor: alpha(C.red, 0.25), borderTopColor: C.red },

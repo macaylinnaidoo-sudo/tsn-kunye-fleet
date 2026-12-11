@@ -23,7 +23,15 @@ export default function App() {
   useEffect(() => { permsAsked().then(setPermsDone); registerWorker(); }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    supabase.auth.getSession().then(async ({ data }) => {
+      // A session ended elsewhere (signed out on another device, password reset) still has a valid-looking
+      // token here for up to an hour; server functions then refuse it. Check with the server and sign out locally.
+      if (data.session) {
+        const { error } = await supabase.auth.getUser();
+        if (error && [401, 403].includes(error.status)) { await supabase.auth.signOut({ scope: 'local' }); data = { session: null }; }
+      }
+      setSession(data.session); setReady(true);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setResetting(true);
       if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }

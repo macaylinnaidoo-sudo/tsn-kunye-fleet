@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
 
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const id = user.id;
-    const { data: me } = await db.from('profiles').select('role, company_id, companies(status)').eq('id', id).maybeSingle();
+    const { data: me } = await db.from('profiles').select('role, company_id, companies!profiles_company_id_fkey(status)').eq('id', id).maybeSingle();
 
     // Never lock TSN out of its own system.
     if (me?.role === 'admin') {

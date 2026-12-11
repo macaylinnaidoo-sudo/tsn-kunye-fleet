@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { supabase } from '../lib';
 import { alertUser } from '../permissions';
-import { Btn, H, L, Pill, Eyebrow } from '../ui';
+import { usePullRefresh } from '../native';
+import { Btn, H, L, Pill, Eyebrow, SkeletonList, Grid } from '../ui';
 import { LoadRow, Tabs } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -10,7 +11,7 @@ import LoadDetail from '../components/LoadDetail';
 export default function Client({ profile, Shell }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
-  const [loads, setLoads] = useState([]);
+  const [loads, setLoads] = useState(null);
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)')
@@ -18,6 +19,7 @@ export default function Client({ profile, Shell }) {
     const closed = (l) => ['cancelled', 'approved', 'closed'].includes(l.status);
     setLoads((data ?? []).sort((a, b) => closed(a) - closed(b)));
   }, [profile.company_id]);
+  usePullRefresh(refresh);
 
   useEffect(() => {
     refresh();
@@ -32,23 +34,24 @@ export default function Client({ profile, Shell }) {
     return () => { supabase.removeChannel(ch); };
   }, [refresh, profile.id, profile.company_id]);
 
-  const toApprove = loads.filter((l) => l.status === 'delivered').length;
+  const list = loads ?? [];
+  const toApprove = list.filter((l) => l.status === 'delivered').length;
   return (
     <Shell wide>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {open ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="CLIENT" /><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
-      </View>
+      </View>}
       {open ? (
         <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
       ) : (
         <>
-          <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', loads.length || ''], ['book', 'Book a truck']]} />
+          <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['book', 'Book a truck']]} />
           {tab === 'loads' && (
             <View style={{ gap: 10 }}>
               {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}
-              {loads.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}
-              {!loads.length && <L>No loads yet. Book your first truck.</L>}
+              {loads === null ? <SkeletonList /> : <Grid>{list.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}</Grid>}
+              {loads !== null && !list.length && <L>No loads yet. Book your first truck.</L>}
             </View>
           )}
           {tab === 'book' && <LoadForm mode="client" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}

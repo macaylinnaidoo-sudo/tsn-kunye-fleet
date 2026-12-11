@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, hms } from '../lib';
 import { rand } from './RateCards';
-import { Btn, Card, ErrorText, Field, H, L, Pill, PillButton } from '../ui';
+import { BackLink, Btn, Card, ErrorText, Field, H, L, Pill, PillButton, Skeleton, SkeletonList } from '../ui';
+import { go, useBack, usePullRefresh } from '../native';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
 import TripCost from './TripCost';
@@ -25,6 +26,9 @@ export default function LoadDetail({ id, profile, onBack }) {
   const [busy, setBusy] = useState(false);
   const role = profile.role;
   const ops = role === 'dispatcher' || role === 'admin';
+  // The phone's back button closes this screen, like the Back link.
+  useBack(true, onBack);
+  const back = () => go(onBack, 'back');
 
   const load_ = useCallback(async () => {
     const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name), customer:customers(name, contact_name, phone, email)').eq('id', id).single();
@@ -48,6 +52,7 @@ export default function LoadDetail({ id, profile, onBack }) {
       setPick({ driver: l.driver_id, truck: l.truck_id });
     }
   }, [id, ops]);
+  usePullRefresh(load_);
 
   useEffect(() => {
     load_();
@@ -59,7 +64,13 @@ export default function LoadDetail({ id, profile, onBack }) {
     return () => { supabase.removeChannel(ch); };
   }, [id, load_]);
 
-  if (!load) return <L>Loading…</L>;
+  if (!load) return (
+    <View style={{ gap: 14 }}>
+      <BackLink onPress={back} />
+      <Skeleton width="80%" height={28} />
+      <SkeletonList rows={2} />
+    </View>
+  );
 
   async function assign() {
     if (!pick.driver) return setErr('Choose a driver.');
@@ -105,7 +116,7 @@ export default function LoadDetail({ id, profile, onBack }) {
 
   return (
     <View style={{ gap: 14 }}>
-      <Btn title="Back" kind="ghost" onPress={onBack} />
+      <BackLink onPress={back} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <H style={{ fontSize: 22, flex: 1 }}>{load.pickup_name} to {load.drop_name}</H>
         <StatusPill status={load.status} />

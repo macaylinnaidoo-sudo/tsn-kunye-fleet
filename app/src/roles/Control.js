@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf, STORE_APP } from '../lib';
 import { alertUser } from '../permissions';
+import { usePullRefresh } from '../native';
 import { VoicePlayer } from '../components/VoiceNote';
-import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
+import { Btn, Card, H, L, Pill, Eyebrow, Stat, SkeletonList, Grid } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -17,7 +18,7 @@ import Billing, { BillingBanner, useBilling } from '../components/Billing';
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
 // Control room: used by dispatchers, and inside the admin view.
-export function ControlBody({ profile, bottomTabs = true }) {
+export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
   const [loads, setLoads] = useState([]);
@@ -27,6 +28,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
   const [today, setToday] = useState(0);
   const [margins, setMargins] = useState({});
   const [expiring, setExpiring] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
 
   const refresh = useCallback(async () => {
@@ -39,7 +41,7 @@ export function ControlBody({ profile, bottomTabs = true }) {
       supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
       supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
-    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0);
+    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0); setLoaded(true);
     // Margin per load, and documents that have expired or expire within 30 days (latest upload of each).
     const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
     const [{ data: m }, { data: x }] = await Promise.all([
@@ -76,6 +78,10 @@ export function ControlBody({ profile, bottomTabs = true }) {
     return () => { supabase.removeChannel(ch); };
   }, [refresh, profile.id]);
 
+  usePullRefresh(refresh);
+  // Lets the page hide its title while a load is open, so the load reads as its own screen.
+  useEffect(() => { onDetail?.(!!open); }, [open, onDetail]);
+
   if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
 
   const waiting = loads.filter((l) => l.status === 'requested').length;
@@ -86,10 +92,10 @@ export function ControlBody({ profile, bottomTabs = true }) {
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        <Stat value={today} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
-        <Stat value={moving} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
-        <Stat value={pods} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
-        <Stat value={alerts} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
+        <Stat value={loaded ? today : '–'} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
+        <Stat value={loaded ? moving : '–'} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
+        <Stat value={loaded ? pods : '–'} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
+        <Stat value={loaded ? alerts : '–'} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
       </View>
       <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
         ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
@@ -99,14 +105,15 @@ export function ControlBody({ profile, bottomTabs = true }) {
       {tab === 'loads' && (
         <View style={{ gap: 10 }}>
           {waiting > 0 && <Pill text={`${waiting} waiting for a driver`} tone="warn" />}
-          {loads.map((l) => {
+          {!loaded && <SkeletonList />}
+          <Grid>{loads.map((l) => {
             const m = margins[l.id];
             const extra = m?.margin != null
               ? <Text style={{ fontSize: 14, fontWeight: '600', color: m.margin < 0 ? C.bad : (m.margin_pct ?? 0) < 10 ? C.warn : C.ok }}>Margin {rand(m.margin)}{m.margin_pct != null ? ` (${m.margin_pct}%)` : ''} · cost {rand(m.total)}</Text>
               : null;
             return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
-          })}
-          {!loads.length && <L>No open loads. Create one under New load for your own customers, or wait for a client booking.</L>}
+          })}</Grid>
+          {loaded && !loads.length && <L>No open loads. Create one under New load for your own customers, or wait for a client booking.</L>}
         </View>
       )}
 
@@ -166,20 +173,21 @@ export default function Control({ profile, Shell }) {
   const [billing, setBilling] = useState(false);
   useEffect(() => { const t = setInterval(refreshBilling, 10 * 60 * 1000); return () => clearInterval(t); }, [refreshBilling]);
   const locked = b && ['suspended', 'cancelled'].includes(b.status);
+  const [detail, setDetail] = useState(false);
   return (
     <Shell wide>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {detail ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {b && !locked && !billing ? <Btn title={STORE_APP ? 'Plan' : 'Billing'} kind="secondary" onPress={() => setBilling(true)} /> : null}
           <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
         </View>
-      </View>
+      </View>}
       {locked || billing
         ? <Billing b={b} setB={setB} onBack={() => { setBilling(false); refreshBilling(); }} />
         : (<>
-          <BillingBanner b={b} onOpen={() => setBilling(true)} />
-          <ControlBody profile={profile} />
+          {detail ? null : <BillingBanner b={b} onOpen={() => setBilling(true)} />}
+          <ControlBody profile={profile} onDetail={setDetail} />
         </>)}
     </Shell>
   );

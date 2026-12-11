@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase, C, FONT, GLASS, SHADOW } from '../lib';
+import { EASE, pressedStyle } from '../ui';
+import { haptic } from '../native';
 
 const STARTERS = {
   driver: ['How do I start my shift?', 'How do I capture a POD?', 'My truck broke down, what do I do?'],
@@ -13,7 +15,7 @@ const STARTERS = {
 // Kept outside the component so the conversation survives moving between screens.
 let saved = [];
 
-export default function HelpChat({ role }) {
+export default function HelpChat({ role, desktop }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState(saved);
   const [text, setText] = useState('');
@@ -46,10 +48,9 @@ export default function HelpChat({ role }) {
 
   if (!open) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel="Open help chat" onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.fab, role !== 'driver' && { bottom: 92 }, SHADOW, pressed && { opacity: 0.8 }]}>
+      <Pressable nativeID="tsn-help" accessibilityRole="button" accessibilityLabel="Open help chat" onPress={() => { haptic(); setOpen(true); }}
+        style={({ pressed }) => [styles.fab, GLASS, SHADOW, role !== 'driver' && !desktop && styles.fabAboveTabs, EASE, pressedStyle(pressed, 0.92)]}>
         <Text style={styles.fabIcon}>?</Text>
-        <Text style={styles.fabText}>Help</Text>
       </Pressable>
     );
   }
@@ -103,12 +104,13 @@ export default function HelpChat({ role }) {
 }
 
 const styles = StyleSheet.create({
-  fab: { position: 'absolute', right: 16, bottom: 20, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: C.red, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 999 },
-  fabIcon: { color: C.red, backgroundColor: C.onRed, width: 22, height: 22, borderRadius: 11, textAlign: 'center', lineHeight: 22, fontWeight: '800', fontSize: 14, overflow: 'hidden', fontFamily: FONT },
-  fabText: { color: C.onRed, fontWeight: '700', fontSize: 16, fontFamily: FONT },
-  panel: { position: 'absolute', right: 12, bottom: 12, left: Platform.OS === 'web' ? undefined : 12, width: Platform.OS === 'web' ? 400 : undefined,
-    maxWidth: '94%', height: '78%', maxHeight: 640, zIndex: 30, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.glass, overflow: 'hidden' },
+  // Small round glass button, so it does not cover the page; sits above the tab bar when there is one.
+  fab: { position: Platform.OS === 'web' ? 'fixed' : 'absolute', right: 14, bottom: Platform.OS === 'web' ? 'calc(env(safe-area-inset-bottom) + 16px)' : 20, zIndex: 20,
+    width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.rim },
+  fabAboveTabs: { bottom: Platform.OS === 'web' ? 'calc(max(10px, calc(env(safe-area-inset-bottom) - 6px)) + 76px)' : 92 },
+  fabIcon: { color: C.redInk, fontWeight: '800', fontSize: 22, lineHeight: 26, fontFamily: FONT },
+  panel: { position: Platform.OS === 'web' ? 'fixed' : 'absolute', right: 12, bottom: Platform.OS === 'web' ? 'calc(env(safe-area-inset-bottom) + 12px)' : 12, left: Platform.OS === 'web' ? undefined : 12, width: Platform.OS === 'web' ? 400 : undefined,
+    maxWidth: Platform.OS === 'web' ? 'calc(100% - 24px)' : '94%', height: '78%', maxHeight: 640, zIndex: 30, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.glass, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   title: { color: C.ink, fontSize: 18, fontWeight: '700', fontFamily: FONT },
   sub: { color: C.mut, fontSize: 13, fontFamily: FONT },

@@ -1,14 +1,51 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { C, FONT, GLASS, SHADOW, GLOW, CARD_GLASS, alpha } from './lib';
+import { haptic } from './native';
+
+const WEB = Platform.OS === 'web';
+// Phone or computer: 'phone' (narrow, under 700 px), 'tablet', or 'desktop' (1024 px and wider).
+// Screens use it to pick a layout: bottom tab bar and one column on phones, tabs across the top and
+// two columns on computers.
+export function useLayout() {
+  const { width } = useWindowDimensions();
+  const kind = width < 700 ? 'phone' : width < 1024 ? 'tablet' : 'desktop';
+  return { kind, phone: kind === 'phone', desktop: kind === 'desktop', width };
+}
+
+// List that is one column on phones and two columns on wider screens.
+export function Grid({ children, gap = 10 }) {
+  const { phone } = useLayout();
+  if (phone) return <View style={{ gap }}>{children}</View>;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+      {[].concat(children).flat().filter(Boolean).map((c, i) => <View key={c?.key ?? i} style={{ flexBasis: '48%', flexGrow: 1, minWidth: 300 }}>{c}</View>)}
+    </View>
+  );
+}
+
+// Pressed look shared by every tappable thing: a quick shrink, like a phone app, instead of a flash.
+export const EASE = WEB ? { transitionProperty: 'transform, opacity, background-color', transitionDuration: '160ms', transitionTimingFunction: 'cubic-bezier(.2, .8, .2, 1)' } : {};
+export const pressedStyle = (pressed, scale = 0.97) => (pressed ? { transform: [{ scale }], opacity: 0.88 } : null);
 
 export function Btn({ title, onPress, kind = 'primary', disabled, busy }) {
   const s = kind === 'primary' ? styles.pri : kind === 'danger' ? styles.danger : kind === 'ghost' ? styles.ghost : styles.sec;
   const t = kind === 'primary' || kind === 'danger' ? styles.priText : kind === 'ghost' ? styles.ghostText : styles.secText;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || busy}
-      style={({ pressed }) => [styles.btn, s, (pressed || disabled) && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" onPress={(e) => { haptic(kind === 'danger' ? 'heavy' : 'light'); onPress?.(e); }} disabled={disabled || busy}
+      style={({ pressed }) => [styles.btn, s, EASE, pressedStyle(pressed), disabled && { opacity: 0.55 }]}>
       {busy ? <ActivityIndicator color={kind === 'primary' || kind === 'danger' ? C.onRed : C.ink} /> : <Text style={t}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+// iOS-style "‹ Back" link at the top left of a screen.
+export function BackLink({ title = 'Back', onPress }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { haptic(); onPress?.(); }} hitSlop={10}
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, paddingRight: 12, gap: 2 }, EASE, pressed && { opacity: 0.5 }]}>
+      <Text style={{ fontSize: 30, lineHeight: 32, color: C.redInk, fontWeight: '400', marginTop: -3, fontFamily: FONT }}>‹</Text>
+      <Text style={{ fontSize: 17, color: C.redInk, fontWeight: '600', fontFamily: FONT }}>{title}</Text>
     </Pressable>
   );
 }
@@ -111,7 +148,7 @@ export function Stat({ value, label, tone = 'mut', onPress }) {
   );
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress}
-      style={({ pressed }) => [styles.stat, pressed && { opacity: 0.8 }]}>
+      style={({ pressed }) => [styles.stat, EASE, pressedStyle(pressed, 0.96)]}>
       {body}
     </Pressable>
   );
@@ -133,8 +170,8 @@ export function Eyebrow({ text }) {
 export function PillButton({ text, on, onPress, badge, sub, disabled }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} accessibilityHint={sub}
-      onPress={onPress} disabled={disabled}
-      style={({ pressed }) => [styles.pb, on ? styles.pbOn : styles.pbOff, (pressed || disabled) && { opacity: 0.75 }]}>
+      onPress={(e) => { haptic(); onPress?.(e); }} disabled={disabled}
+      style={({ pressed }) => [styles.pb, on ? styles.pbOn : styles.pbOff, EASE, pressedStyle(pressed, 0.95), disabled && { opacity: 0.55 }]}>
       <Text numberOfLines={1} style={[styles.pbText, { color: on ? C.onRed : C.ink }]}>{text}{badge ? `  ${badge}` : ''}</Text>
     </Pressable>
   );
@@ -146,6 +183,33 @@ export function Pills({ items, value, onChange, style }) {
     <View accessibilityRole="radiogroup" style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>
       {items.map(([k, label, badge]) => (
         <PillButton key={k} text={label} badge={badge} on={value === k} onPress={() => onChange(k)} />
+      ))}
+    </View>
+  );
+}
+
+// Grey shimmering placeholder shown while data loads, shaped like what is coming.
+export function Skeleton({ width = '100%', height = 16, radius = 8, style }) {
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[{ width, height, borderRadius: radius, backgroundColor: 'rgba(118, 118, 128, 0.12)' },
+        WEB && styles.shimmer, style]} />
+  );
+}
+
+// Placeholder cards for a list that is still loading.
+export function SkeletonList({ rows = 3 }) {
+  return (
+    <View style={{ gap: 10 }} accessibilityLabel="Loading" accessibilityRole="progressbar">
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={[styles.card, { gap: 10 }]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+            <Skeleton width="58%" height={18} />
+            <Skeleton width={86} height={24} radius={12} />
+          </View>
+          <Skeleton width="82%" height={13} />
+          <Skeleton width="46%" height={13} />
+        </View>
       ))}
     </View>
   );
@@ -180,5 +244,7 @@ const styles = StyleSheet.create({
   pbText: { fontSize: 16, fontWeight: '700', fontFamily: FONT },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: alpha(C.red, 0.25) },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
+  shimmer: WEB ? { backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0) 100%)',
+    backgroundSize: '320px 100%', backgroundRepeat: 'no-repeat', animationKeyframes: 'tsn-shimmer', animationDuration: '1.3s', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } : {},
   eyebrowText: { color: C.redInk, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }
 });

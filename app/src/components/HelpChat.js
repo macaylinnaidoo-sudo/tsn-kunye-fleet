@@ -59,7 +59,7 @@ export default function HelpChat({ role }) {
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Help</Text>
-          <Text style={styles.sub}>Ask how to do anything in the app</Text>
+          <Text style={styles.sub}>AI assistant (Anthropic Claude). Ask how to do anything in the app</Text>
         </View>
         {msgs.length ? (
           <Pressable accessibilityRole="button" onPress={() => setMsgs([])} hitSlop={8}><Text style={styles.link}>Clear</Text></Pressable>
@@ -97,7 +97,7 @@ export default function HelpChat({ role }) {
           <Text style={styles.sendText}>Send</Text>
         </Pressable>
       </View>
-      <Text style={styles.foot}>AI answers can be wrong. For urgent problems phone your control room. Emergencies: 112.</Text>
+      <Text style={styles.foot}>AI answers can be wrong. Do not type ID numbers or other personal details. For urgent problems phone your control room. Emergencies: 112.</Text>
     </View>
   );
 }

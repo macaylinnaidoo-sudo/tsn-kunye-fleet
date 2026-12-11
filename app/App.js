@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules } from './src/lib';
+import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -54,7 +54,9 @@ export default function App() {
   if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
   if (!profile) return <Shell><L>Loading your account…</L></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
-  if (!profile.popia_consent_at) return <Shell><Consent uid={uid} onDone={loadProfile} /></Shell>;
+  if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {
+    return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
+  }
   if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
   if (profile.role !== 'admin' && !profile.company_id) {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
@@ -183,6 +185,17 @@ function Footer() {
     <View style={{ gap: 4, marginTop: 8 }}>
       <Text style={styles.foot}>🔒 Secure, encrypted sign-in. Your data is handled under POPIA.</Text>
       <Text style={styles.foot}>Trouble signing in? Ask your control room or your TSN Kunye contact.</Text>
+      <LegalLinks />
+    </View>
+  );
+}
+
+// Privacy policy and support, reachable before and after sign-in (App Store 1.5 and 5.1.1, Google Play User Data).
+function LegalLinks() {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, flexWrap: 'wrap' }}>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={10}><Text style={styles.link}>Privacy policy</Text></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(SUPPORT_URL)} hitSlop={10}><Text style={styles.link}>Help and contact</Text></Pressable>
     </View>
   );
 }
@@ -407,11 +420,68 @@ function Account({ profile, email, onClose }) {
       <Card><Permissions role={profile.role} /></Card>
       {profile.role === 'dispatcher' && profile.companies?.id ? <Card><RateCards company={profile.companies} /></Card> : null}
       {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
+      <Card style={{ gap: 12 }}>
+        <Text style={styles.cardTitle}>Privacy and your data</Text>
+        <L>{`You agreed to how we use your information on ${new Date(profile.popia_consent_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })}. To get a copy of your data, or to withdraw consent, email ${SUPPORT_EMAIL}.`}</L>
+        <LegalLinks />
+        <DeleteAccount profile={profile} email={email} />
+      </Card>
       <Btn title="Back" kind="secondary" onPress={onClose} />
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />
-      <Text style={styles.foot}>To see or delete the data we hold about you (POPIA), ask your TSN Kunye contact.</Text>
     </>
+  );
+}
+
+// In-app account deletion (App Store 5.1.1(v), Google Play account deletion policy).
+// Deletes the login and personal details for good. Business records (loads, delivery notes, vehicle checks)
+// stay with the company without the person's name, as the privacy policy explains.
+function DeleteAccount({ profile, email }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [typed, setTyped] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const hasPassword = !!email; // SMS-code drivers have no email or password on their login
+  const keeps = {
+    driver: 'Trips, vehicle checks and delivery notes you completed stay with your transporter as business records, without your name. Your ID, licence and PrDP copies are deleted.',
+    dispatcher: "Your company's loads, trucks, drivers and invoices stay with your company. To close the whole company account, contact us.",
+    client: "Your company's bookings and approved delivery notes stay with your company. To close the whole company account, contact us.",
+    admin: 'Records you created stay in the system without your name.'
+  }[profile.role] ?? '';
+
+  async function go() {
+    setErr('');
+    if (typed.trim().toUpperCase() !== 'DELETE') return setErr('Type DELETE to confirm.');
+    if (hasPassword && !password) return setErr('Enter your password.');
+    setBusy(true);
+    try {
+      if (hasPassword) {
+        const check = await supabase.auth.signInWithPassword({ email, password });
+        if (check.error) return setErr(authMessage(check.error, 'Your password is not right.'));
+      }
+      const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+      if (error || data?.error) {
+        let msg = data?.error;
+        try { msg = msg ?? (await error?.context?.json())?.error; } catch { /* keep default */ }
+        return setErr(msg || 'We could not delete your account just now. Try again, or email us and we will do it for you.');
+      }
+      await supabase.auth.signOut({ scope: 'local' });
+    } finally { setBusy(false); }
+  }
+
+  if (!open) return <Btn title="Delete my account" kind="ghost" onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: 12 }}>
+      <Text style={[styles.cardTitle, { color: C.bad }]}>Delete my account</Text>
+      <L>This deletes your login, your name, contact details and location history for good. You can't undo it.</L>
+      {keeps ? <L>{keeps}</L> : null}
+      {hasPassword ? <PasswordField label="Your password" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" /> : null}
+      <Field label="Type DELETE to confirm" value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} />
+      <ErrorText text={err} />
+      <Btn title="Delete my account for good" kind="danger" onPress={go} busy={busy} />
+      <Btn title="Keep my account" kind="ghost" onPress={() => { setOpen(false); setErr(''); setTyped(''); setPassword(''); }} />
+    </View>
   );
 }
 
@@ -468,27 +538,35 @@ function PhoneLogin() {
   );
 }
 
-function Consent({ uid, onDone }) {
+// POPIA consent, and explicit permission before anything goes to a third-party AI (App Store 5.1.2(i)).
+function Consent({ uid, role, again, onDone }) {
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   async function agree() {
-    setBusy(true);
-    await supabase.from('profiles').update({ popia_consent_at: new Date().toISOString() }).eq('id', uid);
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('profiles').update({ popia_consent_at: new Date().toISOString() }).eq('id', uid);
     setBusy(false);
+    if (error) return setErr('We could not save that. Check your connection and try again.');
     onDone();
   }
   return (
     <>
       <H>Your information</H>
+      {again ? <Notice tone="info" text="We have updated how we explain the use of your information, including AI checks. Please read it and agree again." /> : null}
       <View style={{ gap: 10 }}>
         <L>To run loads, this app records:</L>
-        <Text style={styles.li}>• Drivers' location, only while clocked in</Text>
-        <Text style={styles.li}>• Photos of trucks and delivery notes</Text>
-        <Text style={styles.li}>• Shift times, job events and approvals</Text>
-        <L>Your transporter and the client on each load can see what relates to that load. During this pilot the data is stored on servers in Europe. You can ask for your data, or ask us to delete it, at any time.</L>
+        <Text style={styles.li}>• {role === 'driver' ? 'Your location, only while you are clocked in and the app is open' : "Drivers' location, only while they are clocked in"}</Text>
+        <Text style={styles.li}>• Photos of trucks, delivery notes and driver and truck documents</Text>
+        <Text style={styles.li}>• Shift times, job events, issues and approvals</Text>
+        <L>Your transporter and the client on each load can see what relates to that load. The data is stored on Supabase servers in Ireland (EU).</L>
+        <Text style={styles.cardTitle}>AI checks</Text>
+        <L>Delivery note photos, driver and truck documents, and questions typed into the Help chat are sent to Anthropic's Claude AI (servers in the USA) to read and check them. Anthropic does not use this data to train its models. A person can always overrule an AI result.</L>
+        <L>We never sell your data or use it for advertising. You can ask for a copy, withdraw consent or delete your account at any time under Account.</L>
       </View>
-      <Pill text="Pilot version" tone="mut" />
+      <LegalLinks />
+      <ErrorText text={err} />
       <Btn title="I agree" onPress={agree} busy={busy} />
-      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Not now, sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
     </>
   );
 }

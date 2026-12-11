@@ -16,11 +16,30 @@
       "supportsTablet": true,
       "bundleIdentifier": "za.co.tsnkunye.fleet",
       "buildNumber": "1",
-      "config": { "usesNonExemptEncryption": false },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Your location is shared with your control room while you are clocked in, so jobs update without phone calls.",
-        "NSCameraUsageDescription": "Take photos of the truck and signed delivery notes.",
-        "NSPhotoLibraryUsageDescription": "Choose photos of the truck and delivery notes."
+        "NSLocationWhenInUseUsageDescription": "Your location is shared with your control room only while you are clocked in and the app is open, so jobs update without phone calls.",
+        "NSCameraUsageDescription": "Take photos of the truck check and the signed delivery note.",
+        "NSPhotoLibraryUsageDescription": "Choose photos of the truck, delivery notes and driver or truck documents.",
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -29,7 +48,15 @@
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA"]
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -39,8 +66,22 @@
       "output": "single"
     },
     "plugins": [
-      ["expo-location", { "locationWhenInUsePermission": "Your location is shared with your control room while you are clocked in, so jobs update without phone calls." }],
-      ["expo-image-picker", { "cameraPermission": "Take photos of the truck and signed delivery notes.", "photosPermission": "Choose photos of the truck and delivery notes." }]
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Your location is shared with your control room only while you are clocked in and the app is open, so jobs update without phone calls.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take photos of the truck check and the signed delivery note.",
+          "photosPermission": "Choose photos of the truck, delivery notes and driver or truck documents.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

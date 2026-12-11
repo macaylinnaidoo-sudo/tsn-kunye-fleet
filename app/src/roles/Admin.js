@@ -21,7 +21,6 @@ export default function Admin({ profile, Shell }) {
     <Shell wide>
       {detail && tab === 'ops' ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
-        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>}
       <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} onDetail={setDetail} />}
@@ -72,7 +71,7 @@ function Users() {
     setErr('');
     if (!f.full_name.trim()) return setErr('Enter their name.');
     if (f.role === 'driver' && !f.email.trim()) {
-      if (!isValidPhone(toE164(f.phone))) return setErr('Enter the driver\'s cell number. They sign in with an SMS code.');
+      if (!isValidPhone(toE164(f.phone))) return setErr('Enter the driver\'s cell number. It is their login.');
     } else if (!f.email.includes('@')) return setErr('Enter a valid email.');
     if (f.role !== 'admin' && !f.company_id) return setErr('Choose the company this person belongs to.');
     setBusy(true);
@@ -99,12 +98,12 @@ function Users() {
           {issued.phone && issued.password ? (<>
             <Text style={{ fontSize: 16, color: C.ok }} selectable>Cell number: {issued.phone}</Text>
             <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
-            <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to the driver yourself, privately. They choose "Driver: cell number" in the app.</Text>
+            <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to the driver yourself, privately. They tap Driver on the sign-in page.</Text>
           </>) : issued.password ? (<>
             <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued.password}</Text>
             <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to them yourself, privately.</Text>
           </>) : (
-            <Text style={{ fontSize: 16, color: C.ok }}>Cell number: {issued.phone}. They open the app, choose "Driver: cell number" and sign in with the SMS code.</Text>
+            <Text style={{ fontSize: 16, color: C.ok }}>Cell number: {issued.phone}. They tap Driver on the sign-in page and sign in with the SMS code.</Text>
           )}
           <Btn title="Done" kind="secondary" onPress={() => setIssued(null)} />
         </Card>
@@ -112,7 +111,7 @@ function Users() {
       {!adding && <Btn title="Add a user" onPress={() => setAdding(true)} />}
       {adding && (
         <Card style={{ gap: 12 }}>
-          <L>What they will see</L>
+          <L>Type of user</L>
           <Choice items={ROLES} value={f.role} onChange={(role) => setF((x) => ({ ...x, role, company_id: null, email: role === 'driver' ? '' : x.email }))} />
           <Field label="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} />
           {f.role === 'driver' ? (<>
@@ -124,7 +123,7 @@ function Users() {
           {f.role !== 'admin' && (<>
             <L>{f.role === 'client' ? 'Client company' : 'Transporter company'}</L>
             <Choice items={companies.filter((c) => c.kind === companyKinds).map((c) => [c.id, c.name])} value={f.company_id} onChange={(company_id) => setF((x) => ({ ...x, company_id }))} />
-            {!companies.some((c) => c.kind === companyKinds) && <L>Add a {companyKinds} company first, under Companies and trucks.</L>}
+            {!companies.some((c) => c.kind === companyKinds) && <L>Add a {companyKinds} company first, under Companies.</L>}
           </>)}
           <ErrorText text={err} />
           <Btn title="Create login" onPress={create} busy={busy} />

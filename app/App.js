@@ -120,7 +120,7 @@ export function Shell({ children, wide }) {
         {children}
         {openAccount ? (
           <View style={{ gap: 6, marginTop: 12 }}>
-            <Text style={styles.foot}>🔒 Encrypted connection. Your data is processed under POPIA and only shown to the companies on your loads.</Text>
+            <Text style={styles.foot}>🔒 Your data is private and protected under POPIA.</Text>
             <LegalLinks />
           </View>
         ) : null}
@@ -301,7 +301,7 @@ function Glow() {
 const ROLES = [
   ['driver', 'Driver', 'Cell number and password'],
   ['dispatcher', 'Control room', 'Dispatch and live map'],
-  ['client', 'Client', 'Book loads and approve PODs'],
+  ['client', 'Client', 'Book trucks and approve deliveries'],
   ['admin', 'Admin', 'Users, companies and trucks'],
 ];
 const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
@@ -318,7 +318,7 @@ function Login() {
   }
   return (
     <>
-      <Eyebrow text="FLEET · LIVE LOADS · POD" />
+      <Eyebrow text="TSNK FLEET MANAGEMENT" />
       <View>
         <Text style={styles.hero}>Bridging the gap</Text>
         <Text style={[styles.hero, { color: C.redInk }]}>on every load.</Text>
@@ -329,7 +329,6 @@ function Login() {
       {role ? (
         <Card style={{ gap: 14 }}>
           <Text style={styles.cardTitle}>Sign in as {ROLE_NAME[role].toLowerCase()}</Text>
-          <L>{ROLES.find(([k]) => k === role)[2]}</L>
           {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
         </Card>
       ) : null}
@@ -724,17 +723,17 @@ function Consent({ uid, role, again, onDone }) {
   }
   return (
     <>
-      <H>Your information</H>
-      {again ? <Notice tone="info" text="We have updated how we explain the use of your information, including AI checks. Please read it and agree again." /> : null}
+      <H>Before you start</H>
+      {again ? <Notice tone="info" text="We have updated this page. Please read it and agree again." /> : null}
       <View style={{ gap: 10 }}>
-        <L>To run loads, this app records:</L>
+        <L>To run your loads, the app records:</L>
         <Text style={styles.li}>• {role === 'driver' ? 'Your location, only while you are clocked in and the app is open' : "Drivers' location, only while they are clocked in"}</Text>
         <Text style={styles.li}>• Photos of trucks, delivery notes and driver and truck documents</Text>
         <Text style={styles.li}>• Shift times, job events, issues and approvals</Text>
-        <L>Your transporter and the client on each load can see what relates to that load. The data is stored on Supabase servers in Ireland (EU).</L>
-        <Text style={styles.cardTitle}>AI checks</Text>
-        <L>Delivery note photos, driver and truck documents, and questions typed into the Help chat are sent to Anthropic's Claude AI (servers in the USA) to read and check them. Anthropic does not use this data to train its models. A person can always overrule an AI result.</L>
-        <L>We never sell your data or use it for advertising. You can ask for a copy, withdraw consent or delete your account at any time under Account.</L>
+        <L>Only your transporter and the client on each load see it. It is stored on secure servers in Ireland (EU).</L>
+        <Text style={styles.cardTitle}>Automatic checks</Text>
+        <L>Delivery note photos, driver and truck documents, and questions you type into Help are read by Claude, an AI from Anthropic (servers in the USA), to check them. Anthropic does not train on your data. A person always has the final say.</L>
+        <L>We never sell your data or use it for adverts. You can ask for a copy, withdraw consent or delete your account any time under Account.</L>
       </View>
       <LegalLinks />
       <ErrorText text={err} />

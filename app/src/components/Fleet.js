@@ -148,7 +148,7 @@ function DriverCard({ d, companyId, isAdmin, docs }) {
           <L>Pay (used for trip costing)</L>
           <FileEditor table="driver_details" keyCol="driver_id" keyVal={d.id} companyId={companyId} row={file} onSaved={setFile}
             fields={[['pay_per_day', 'Pay per day on the road (R)', 'num', '900'], ['pay_per_km', 'Pay per km (R, optional)', 'num', '0']]} />
-          <L>Documents. The AI checks each one is the right document, readable, in date and this driver's.</L>
+          <L>Documents. Each photo is checked automatically: right document, readable, in date and this driver's.</L>
           <Documents companyId={companyId} owner={{ driver_id: d.id }} types={DRIVER_DOCS} isAdmin={isAdmin} onFilled={loadFile} />
           <L>Driver details (filled in from accepted documents, you can correct them)</L>
           <FileEditor table="driver_details" keyCol="driver_id" keyVal={d.id} companyId={companyId} row={file} onSaved={setFile}
@@ -248,7 +248,7 @@ function TruckCard({ t, companyId, isAdmin, docs }) {
           <L>Running costs (leave empty to use your defaults)</L>
           <FileEditor table="truck_details" keyCol="truck_id" keyVal={t.id} companyId={companyId} row={file} onSaved={setFile}
             fields={[['l_per_100km', 'Fuel use (litres per 100 km)', 'num', '38'], ['maint_per_km', 'Maintenance and tyres (R per km)', 'num', '2.50']]} />
-          <L>Documents. The AI checks each one is the right document, readable, in date and for {t.reg}.</L>
+          <L>Documents. Each photo is checked automatically: right document, readable, in date and for {t.reg}.</L>
           <Documents companyId={companyId} owner={{ truck_id: t.id }} types={TRUCK_DOCS} isAdmin={isAdmin} onFilled={loadFile} />
           <L>Truck details (filled in from accepted documents, you can correct them)</L>
           <FileEditor table="truck_details" keyCol="truck_id" keyVal={t.id} companyId={companyId} row={file} onSaved={setFile}

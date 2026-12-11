@@ -77,7 +77,7 @@ function DocRow({ type, latest, owner, companyId, onChanged, isAdmin }) {
       if (error) throw error;
       onChanged();
       const { error: fnErr } = await supabase.functions.invoke('doc-check', { body: { document_id: doc.id } });
-      if (fnErr) setErr('The AI check did not run. Try again in a minute.');
+      if (fnErr) setErr('The automatic check did not run. Tap Check again in a minute.');
       setOpen(true);
     } catch (e) {
       setErr('Could not upload. ' + (e.message ?? e));
@@ -89,7 +89,7 @@ function DocRow({ type, latest, owner, companyId, onChanged, isAdmin }) {
   async function recheck() {
     setBusy(true); setErr('');
     const { error } = await supabase.functions.invoke('doc-check', { body: { document_id: latest.id } });
-    if (error) setErr('The AI check did not run. Try again in a minute.');
+    if (error) setErr('The automatic check did not run. Try again in a minute.');
     setBusy(false); onChanged();
   }
 

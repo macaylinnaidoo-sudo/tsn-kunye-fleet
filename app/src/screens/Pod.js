@@ -31,7 +31,7 @@ export default function Pod({ uid, job, pos, refresh, go }) {
       const { data, error: fnErr } = await supabase.functions.invoke('pod-check', { body: { pod_id: pod.id } });
       setCheck(fnErr ? { status: 'error' } : data);
     } catch (e) {
-      setErr('Could not send the POD. Check your signal and try again.');
+      setErr('Could not send. Check your signal and try again.');
     } finally { setBusy(false); }
   }
 
@@ -39,7 +39,7 @@ export default function Pod({ uid, job, pos, refresh, go }) {
     const c = check.check;
     return (
       <>
-        <H>{check.status === 'checking' ? 'Checking your POD' : 'POD sent'}</H>
+        <H>{check.status === 'checking' ? 'Checking the delivery note' : 'Delivery sent'}</H>
         {check.status === 'checking' && <L>Reading the delivery note…</L>}
         {check.status === 'clean' && (
           <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
@@ -49,11 +49,11 @@ export default function Pod({ uid, job, pos, refresh, go }) {
         )}
         {check.status === 'exceptions' && (
           <Card style={{ backgroundColor: C.warnb, borderColor: 'transparent' }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: C.warn }}>Flagged for the control room</Text>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: C.warn }}>Your control room will check this</Text>
             {(c?.exceptions ?? []).map((x, i) => <Text key={i} style={{ fontSize: 16, color: C.warn }}>• {x}</Text>)}
           </Card>
         )}
-        {check.status === 'error' && <L>Your POD is saved. The automatic check did not run; your control room will review it.</L>}
+        {check.status === 'error' && <L>Your delivery is saved. The automatic check did not run, so your control room will look at it.</L>}
         <Card><Text style={{ fontSize: 17, color: C.ink }}>Keep the paper copy. Hand it to your office so it can go to the client.</Text></Card>
         {check.status !== 'checking' && <Btn title="Done" onPress={async () => { await refresh(); go('home'); }} />}
       </>
@@ -76,7 +76,7 @@ export default function Pod({ uid, job, pos, refresh, go }) {
       <Field label="Received by" value={receiver} onChangeText={(t) => { setReceiver(t); setErr(''); }} placeholder="Name and surname" />
       <Field label="Seal number (if any)" value={seal} onChangeText={setSeal} placeholder="0048213" />
       <ErrorText text={err} />
-      <Btn title="Submit POD" onPress={submit} busy={busy} />
+      <Btn title="Send proof of delivery" onPress={submit} busy={busy} />
       <Btn title="Back to job" kind="ghost" onPress={() => go('job')} />
     </>
   );

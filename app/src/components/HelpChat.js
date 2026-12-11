@@ -6,9 +6,9 @@ import { EASE, pressedStyle } from '../ui';
 import { haptic } from '../native';
 
 const STARTERS = {
-  driver: ['How do I start my shift?', 'How do I capture a POD?', 'My truck broke down, what do I do?'],
+  driver: ['How do I start my shift?', 'How do I send proof of delivery?', 'My truck broke down, what do I do?'],
   dispatcher: ['How do I assign a driver?', 'Where do I see driver alerts?', 'How do I book a load for a client?'],
-  client: ['How do I book a truck?', 'How do I dispute a delivery?', 'What does the AI check mean?'],
+  client: ['How do I book a truck?', 'How do I dispute a delivery?', 'What does the delivery note check mean?'],
   admin: ['How do I add a driver login?', 'How do I add a truck?', 'A driver forgot their password']
 };
 
@@ -60,7 +60,7 @@ export default function HelpChat({ role, desktop }) {
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Help</Text>
-          <Text style={styles.sub}>AI assistant (Anthropic Claude). Ask how to do anything in the app</Text>
+          <Text style={styles.sub}>Ask how to do anything in the app</Text>
         </View>
         {msgs.length ? (
           <Pressable accessibilityRole="button" onPress={() => setMsgs([])} hitSlop={8}><Text style={styles.link}>Clear</Text></Pressable>
@@ -98,7 +98,7 @@ export default function HelpChat({ role, desktop }) {
           <Text style={styles.sendText}>Send</Text>
         </Pressable>
       </View>
-      <Text style={styles.foot}>AI answers can be wrong. Do not type ID numbers or other personal details. For urgent problems phone your control room. Emergencies: 112.</Text>
+      <Text style={styles.foot}>Answers come from an AI helper (Anthropic's Claude) and can be wrong. Don't type ID numbers or personal details. Urgent? Phone your control room. Emergencies: 112.</Text>
     </View>
   );
 }

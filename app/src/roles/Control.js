@@ -13,6 +13,9 @@ import Fleet from '../components/Fleet';
 import Customers from '../components/Customers';
 import { DOC_TYPES, daysUntil } from '../components/Documents';
 import { rand } from '../components/RateCards';
+import { ITEMS as CHECK_ITEMS } from '../screens/Check';
+
+const CHECK_LABEL = Object.fromEntries(CHECK_ITEMS);
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
@@ -94,7 +97,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Stat value={loaded ? today : '–'} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
         <Stat value={loaded ? moving : '–'} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
-        <Stat value={loaded ? pods : '–'} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
+        <Stat value={loaded ? pods : '–'} label="Waiting for client sign-off" tone="warn" onPress={() => setTab('loads')} />
         <Stat value={loaded ? alerts : '–'} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
       </View>
       <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
@@ -113,7 +116,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               : null;
             return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
           })}</Grid>
-          {loaded && !loads.length && <L>No open loads. Create one under New load for your own customers, or wait for a client booking.</L>}
+          {loaded && !loads.length && <L>No open loads. Tap New load to add one, or wait for a client to book.</L>}
         </View>
       )}
 
@@ -138,12 +141,12 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
           {faults.map((c) => (
             <Card key={c.id} style={{ backgroundColor: C.warnb, borderColor: 'transparent' }}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.warn }}>Vehicle check fault · {c.trucks?.reg ?? 'truck'} · {c.profiles?.full_name}</Text>
-              <Text style={{ fontSize: 15, color: C.warn }}>{Object.entries(c.items).filter(([, v]) => v === 'fault').map(([k]) => k).join(', ')} · {timeOf(c.created_at)}</Text>
+              <Text style={{ fontSize: 15, color: C.warn }}>{Object.entries(c.items).filter(([, v]) => v === 'fault').map(([k]) => CHECK_LABEL[k] ?? k).join(', ')} · {timeOf(c.created_at)}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(c.photos ?? []).map((p) => <Photo key={p.path} path={p.path} size={72} />)}</View>
             </Card>
           ))}
           <Card>
-            <L>Daily vehicle checks, last 2 days</L>
+            <L>Vehicle checks, last 2 days</L>
             {checks.map((c) => <Text key={c.id} style={{ fontSize: 15, color: C.ink }}>{timeOf(c.created_at)} · {c.profiles?.full_name} · {c.trucks?.reg ?? 'truck'} · {c.faults ? `${c.faults} fault${c.faults > 1 ? 's' : ''}` : 'passed'}</Text>)}
             {!checks.length && <L>None yet.</L>}
           </Card>
@@ -156,7 +159,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               </Card>
             );
           })}
-          {!issues.length && !faults.length && !expiring.length && <L>No open issues. Nice.</L>}
+          {!issues.length && !faults.length && !expiring.length && <L>No open alerts. All good.</L>}
         </View>
       )}
 
@@ -180,7 +183,6 @@ export default function Control({ profile, Shell }) {
         <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {b && !locked && !billing ? <Btn title={STORE_APP ? 'Plan' : 'Billing'} kind="secondary" onPress={() => setBilling(true)} /> : null}
-          <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
         </View>
       </View>}
       {locked || billing

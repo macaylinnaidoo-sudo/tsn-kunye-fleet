@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, C, timeOf, hms } from '../lib';
+import { supabase, C, timeOf, hms, confirmAction } from '../lib';
 import { rand } from './RateCards';
 import { BackLink, Btn, Card, ErrorText, Field, H, L, Pill, PillButton, Skeleton, SkeletonList } from '../ui';
 import { go, useBack, usePullRefresh } from '../native';
@@ -10,7 +10,7 @@ import TripCost from './TripCost';
 
 const EVENT = {
   assigned: 'Driver assigned', arrived_pickup: 'Arrived at pickup', departed_pickup: 'Left pickup',
-  arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered, POD captured', note: 'Note'
+  arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered', note: 'Note'
 };
 
 export default function LoadDetail({ id, profile, onBack }) {
@@ -138,7 +138,7 @@ export default function LoadDetail({ id, profile, onBack }) {
 
       {(wPick != null || wDrop != null) && (
         <Card>
-          <L>Waiting time, from GPS</L>
+          <L>Waiting time</L>
           {wPick != null && <Text style={{ fontSize: 17, color: C.ink }}>At pickup: {hms(wPick)}{wPick > load.free_wait_min * 60 ? `, ${Math.round(wPick / 60 - load.free_wait_min)} min billable` : ''}</Text>}
           {wDrop != null && <Text style={{ fontSize: 17, color: C.ink }}>At drop-off: {hms(wDrop)}{wDrop > load.free_wait_min * 60 ? `, ${Math.round(wDrop / 60 - load.free_wait_min)} min billable` : ''}</Text>}
         </Card>
@@ -146,15 +146,18 @@ export default function LoadDetail({ id, profile, onBack }) {
 
       {ops && ['requested', 'assigned'].includes(load.status) && (
         <Card>
-          <L>Assign driver and truck</L>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Assign a driver and truck</Text>
+          <L>Driver</L>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {drivers.map((d) => <Chip key={d.id} on={pick.driver === d.id} text={d.full_name || 'Driver'} onPress={() => setPick((p) => ({ ...p, driver: d.id }))} />)}
             {!drivers.length && <L>No drivers yet. Add them under Fleet.</L>}
           </View>
+          <L>Truck</L>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {!trucks.length && <L>No trucks yet. Add them under Fleet.</L>}
             {trucks.map((t) => <Chip key={t.id} on={pick.truck === t.id} text={t.reg} onPress={() => setPick((p) => ({ ...p, truck: t.id }))} />)}
           </View>
-          <Btn title={load.driver_id ? 'Update assignment' : 'Assign'} onPress={assign} busy={busy} />
+          <Btn title={load.driver_id ? 'Save changes' : 'Assign driver'} onPress={assign} busy={busy} />
         </Card>
       )}
 
@@ -170,19 +173,20 @@ export default function LoadDetail({ id, profile, onBack }) {
           <L>Proof of delivery</L>
           <Text style={{ fontSize: 16, color: C.ink }}>Received by {pod.receiver_name}{pod.seal_no ? ` · seal ${pod.seal_no}` : ''}</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(pod.photos ?? []).map((p) => <Photo key={p} path={p} />)}</View>
-          {pod.ai_status === 'pending' && <Pill text="AI check running" tone="mut" />}
-          {pod.ai_status === 'clean' && <Pill text="AI check: looks good" tone="ok" />}
-          {pod.ai_status === 'exceptions' && <Pill text="AI check: needs a look" tone="warn" />}
-          {pod.ai_status === 'error' && <Pill text="AI check did not run" tone="mut" />}
+          {pod.ai_status === 'pending' && <Pill text="Checking the delivery note…" tone="mut" />}
+          {pod.ai_status === 'clean' && <Pill text="Delivery note looks fine" tone="ok" />}
+          {pod.ai_status === 'exceptions' && <Pill text="Delivery note: please check" tone="warn" />}
+          {pod.ai_status === 'error' && <Pill text="Not checked automatically: check by eye" tone="mut" />}
           {c?.summary ? <Text style={{ fontSize: 15, color: C.ink }}>{c.summary}</Text> : null}
           {(c?.exceptions ?? []).map((x, i) => <Text key={i} style={{ fontSize: 15, color: C.warn }}>• {x}</Text>)}
           {pod.client_decision && <Pill text={pod.client_decision === 'approved' ? 'Approved by client' : 'Disputed by client'} tone={pod.client_decision === 'approved' ? 'ok' : 'bad'} />}
           {pod.client_note ? <L>Client note: {pod.client_note}</L> : null}
           {(role === 'client' || role === 'admin') && !pod.client_decision && (
             <View style={{ gap: 10 }}>
-              <Field label="Note (needed to dispute)" value={note} onChangeText={setNote} placeholder="Two coils damaged" />
+              <L>Check the photos, then approve the delivery or report a problem.</L>
               <Btn title="Approve delivery" onPress={() => decide('approved')} busy={busy} />
-              <Btn title="Dispute" kind="secondary" onPress={() => decide('disputed')} busy={busy} />
+              <Field label="Something wrong? Say what (needed to dispute)" value={note} onChangeText={setNote} placeholder="Two coils damaged" />
+              <Btn title="Dispute delivery" kind="secondary" onPress={() => decide('disputed')} busy={busy} />
             </View>
           )}
         </Card>
@@ -190,14 +194,14 @@ export default function LoadDetail({ id, profile, onBack }) {
 
       {ops && !load.client_id && load.status === 'delivered' && (
         <Card>
-          <L>No client on the app approves this load. Check the POD, then close it.</L>
+          <L>This customer is not on the app. Check the delivery note photos, then mark the load complete.</L>
           <Btn title="Mark delivery complete" onPress={close} busy={busy} />
         </Card>
       )}
 
       <ErrorText text={err} />
       {((role === 'client' && load.status === 'requested') || (ops && ['requested', 'assigned'].includes(load.status))) && (
-        <Btn title="Cancel load" kind="ghost" onPress={cancel} />
+        <Btn title="Cancel load" kind="ghost" onPress={() => confirmAction('Cancel this load?', 'The driver and the other company are told it is cancelled.', 'Cancel load', cancel)} />
       )}
     </View>
   );

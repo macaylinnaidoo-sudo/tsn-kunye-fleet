@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { supabase, C, FONT } from '../lib';
-import { Btn, Card, ErrorText, Field, L, Pill } from '../ui';
+import { Btn, Card, ErrorText, Field, L, Pill, Section } from '../ui';
 import { rand } from './RateCards';
 
 const num = (s) => (String(s ?? '').trim() === '' ? 0 : Number(String(s).replace(/\s/g, '').replace(',', '.')));
@@ -48,8 +48,8 @@ export default function TripCost({ loadId, refreshKey }) {
   if (!c) return err ? <ErrorText text={err} /> : null;
   const tone = c.margin == null ? C.mut : c.margin < 0 ? C.bad : (c.margin_pct ?? 0) < 10 ? C.warn : C.ok;
   return (
-    <Card style={{ gap: 8 }}>
-      <L>Trip cost and margin (only your team sees this)</L>
+    <Section icon="🧮" title="Trip cost and margin" summary={c.margin != null ? `Margin ${rand(c.margin)}${c.margin_pct != null ? ` (${c.margin_pct}%)` : ''} · cost ${rand(c.total)}` : `Cost ${rand(c.total)}`}>
+      <L>Only your team sees this.</L>
       <Line label={`Diesel: ${c.litres} L at ${rand(c.diesel_price)}/L${c.diesel_label ? ` (${c.diesel_label})` : ''}`} value={rand(c.fuel)} />
       <Line label={`Maintenance and tyres: ${km(c.driven_km)} at ${rand(c.maint_per_km)}/km`} value={rand(c.maintenance)} />
       <Line label={`Driver: ${c.driver_days} day${c.driver_days > 1 ? 's' : ''}`} value={rand(c.driver)} />
@@ -71,6 +71,6 @@ export default function TripCost({ loadId, refreshKey }) {
           <Btn title="Save costs" onPress={save} busy={busy} />
         </View>
       ) : <Btn title="Add tolls or other costs" kind="secondary" onPress={() => setEditing(true)} />}
-    </Card>
+    </Section>
   );
 }

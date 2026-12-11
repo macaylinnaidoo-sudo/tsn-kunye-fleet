@@ -31,7 +31,7 @@ function unsupportedText(key) {
 
 // Standard permission step: explains each permission before the phone's own prompt appears.
 // onboarding: shown once after sign-in. Otherwise it's the Permissions section of Account.
-export default function Permissions({ role, onboarding, onDone }) {
+export default function Permissions({ role, onboarding, onDone, noTitle }) {
   const items = permsFor(role);
   const [state, setState] = useState({});
   const [busy, setBusy] = useState('');
@@ -57,7 +57,7 @@ export default function Permissions({ role, onboarding, onDone }) {
 
   return (
     <View style={{ gap: 14 }}>
-      {onboarding ? <H>Allow access</H> : <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Permissions</Text>}
+      {onboarding ? <H>Allow access</H> : noTitle ? null : <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Permissions</Text>}
       {onboarding && <L>Your phone will ask you about each of these. Here is what each one is for.</L>}
       {items.map((p) => {
         const st = state[p.key] ?? 'prompt';

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, hms, confirmAction } from '../lib';
 import { rand } from './RateCards';
-import { BackLink, Btn, Card, ErrorText, Field, H, L, Pill, PillButton, Skeleton, SkeletonList } from '../ui';
+import { BackLink, Btn, Card, ErrorText, Field, H, L, Pill, PillButton, Skeleton, SkeletonList, Section } from '../ui';
 import { go, useBack, usePullRefresh } from '../native';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
@@ -161,12 +161,11 @@ export default function LoadDetail({ id, profile, onBack }) {
         </Card>
       )}
 
-      <Card>
-        <L>Timeline</L>
+      <Section icon="🕒" title="Timeline" summary={events.length ? `${EVENT[events[events.length - 1].type] ?? events[events.length - 1].type}, ${timeOf(events[events.length - 1].at)}` : `Booked ${timeOf(load.created_at)}`}>
         <Text style={{ fontSize: 16, color: C.ink }}>{timeOf(load.created_at)}  Booked</Text>
         {events.map((e) => <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}</Text>)}
         {load.driver?.full_name && <L>Driver: {load.driver.full_name}{load.trucks?.reg ? ` · ${load.trucks.reg}` : ''}</L>}
-      </Card>
+      </Section>
 
       {pod && (
         <Card>

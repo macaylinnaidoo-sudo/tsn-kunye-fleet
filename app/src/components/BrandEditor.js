@@ -64,7 +64,9 @@ function Swatch({ hex, on, onPress, label }) {
 }
 
 // company: { id, name, kind, brand_color, brand_logo }. own: true when it is the signed-in user's company.
-export default function BrandEditor({ company, own, onSaved }) {
+export default function BrandEditor({ company, own, onSaved, bare }) {
+  // bare: no card or title, for use inside an Account drop-down.
+  const Box = bare ? View : Card;
   const [color, setColor] = useState(company.brand_color || TSN_RED);
   const [hexText, setHexText] = useState(company.brand_color || TSN_RED);
   const [logo, setLogo] = useState(null);          // { blob, preview, colours }
@@ -74,7 +76,7 @@ export default function BrandEditor({ company, own, onSaved }) {
   const [busy, setBusy] = useState(false);
 
   if (Platform.OS !== 'web') {
-    return <Card><Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Company branding</Text><L>Set your logo and colour on the website, fleet.tsnkunye.co.za.</L></Card>;
+    return <Box>{bare ? null : <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Company branding</Text>}<L>Set your logo and colour on the website, fleet.tsnkunye.co.za.</L></Box>;
   }
 
   const currentLogo = removeLogo ? null : logo?.preview || logoUrl(company.brand_logo);
@@ -126,8 +128,8 @@ export default function BrandEditor({ company, own, onSaved }) {
 
   const swatches = [...new Set([...(logo?.colours ?? []), ...PRESETS])];
   return (
-    <Card style={{ gap: 14 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Company branding</Text>
+    <Box style={{ gap: 14 }}>
+      {bare ? null : <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Company branding</Text>}
       <L>{`Your logo and colour are shown to everyone who signs in for ${company.name}. Other companies keep their own look.`}</L>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -163,6 +165,6 @@ export default function BrandEditor({ company, own, onSaved }) {
       <Notice text={ok} />
       <Btn title="Save branding" onPress={save} busy={busy} />
       <Btn title="Back to the TSN Kunye look" kind="ghost" onPress={reset} />
-    </Card>
+    </Box>
   );
 }

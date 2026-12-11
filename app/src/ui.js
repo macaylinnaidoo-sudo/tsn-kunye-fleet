@@ -50,6 +50,27 @@ export function BackLink({ title = 'Back', onPress }) {
   );
 }
 
+// Drop-down section: a card with a title row that opens and closes, closed by default.
+// summary is a short line shown under the title, so people know what is inside without opening it.
+export function Section({ title, summary, icon, open: start = false, tone, children }) {
+  const [open, setOpen] = useState(start);
+  return (
+    <View style={[styles.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={title} accessibilityHint={open ? 'Closes this section' : 'Opens this section'}
+        onPress={() => { haptic(); setOpen((o) => !o); }}
+        style={({ pressed }) => [styles.secHead, EASE, pressed && { backgroundColor: C.fill }]}>
+        {icon ? <Text style={styles.secIcon}>{icon}</Text> : null}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.secTitle, tone === 'bad' && { color: C.bad }]}>{title}</Text>
+          {summary && !open ? <Text numberOfLines={1} style={styles.hint}>{summary}</Text> : null}
+        </View>
+        <Text style={[styles.secChev, EASE, open && { transform: [{ rotate: '90deg' }] }]}>›</Text>
+      </Pressable>
+      {open ? <View style={[styles.secBody, WEB && styles.secAnim]}>{children}</View> : null}
+    </View>
+  );
+}
+
 export function Card({ children, style }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
@@ -244,6 +265,12 @@ const styles = StyleSheet.create({
   pbText: { fontSize: 16, fontWeight: '700', fontFamily: FONT },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: alpha(C.red, 0.25) },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
+  secHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 18, paddingVertical: 12 },
+  secIcon: { fontSize: 22, width: 30, textAlign: 'center' },
+  secTitle: { fontSize: 17, fontWeight: '700', color: C.ink, fontFamily: FONT },
+  secChev: { fontSize: 28, lineHeight: 30, color: C.redInk, fontWeight: '400', fontFamily: FONT },
+  secBody: { paddingHorizontal: 18, paddingBottom: 18, paddingTop: 4, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  secAnim: WEB ? { animationKeyframes: 'tsn-rise', animationDuration: '260ms', animationTimingFunction: 'cubic-bezier(.2,.8,.2,1)' } : {},
   shimmer: WEB ? { backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0) 100%)',
     backgroundSize: '320px 100%', backgroundRepeat: 'no-repeat', animationKeyframes: 'tsn-shimmer', animationDuration: '1.3s', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } : {},
   eyebrowText: { color: C.redInk, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }

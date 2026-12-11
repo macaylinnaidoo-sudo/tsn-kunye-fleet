@@ -69,7 +69,7 @@ function RateRow({ transporterId, row, clients, onSaved, onRemoved }) {
   );
 }
 
-export default function RateCards({ company }) {
+export default function RateCards({ company, noTitle }) {
   const [rows, setRows] = useState([]);
   const [clients, setClients] = useState([]);
   const [adding, setAdding] = useState(false);
@@ -89,7 +89,7 @@ export default function RateCards({ company }) {
   if (!loaded) return <L>Loading rates…</L>;
   return (
     <View style={{ gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Rates</Text>
+      {noTitle ? null : <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Rates</Text>}
       <L>Clients see one estimated price, from your rate, when they book you. Prices are excl. VAT. You can type an agreed price on any load.</L>
       <RateRow key={std?.id ?? 'std'} transporterId={company.id} row={std ?? { client_id: null }} clients={clients} onSaved={upsert} onRemoved={() => {}} />
       {specials.map((r) => (

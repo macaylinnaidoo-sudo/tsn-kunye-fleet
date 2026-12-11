@@ -1,93 +1,260 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, C, toE164, isValidPhone, DRIVER_LOGIN, driverEmail } from './src/lib';
-import { Tabs } from './src/components/common';
-import { Btn, ErrorText, Field, H, L, Pill } from './src/ui';
+import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules } from './src/lib';
+import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
+import HelpChat from './src/components/HelpChat';
+import BrandEditor from './src/components/BrandEditor';
+import RateCards from './src/components/RateCards';
+import Permissions, { permsAsked } from './src/components/Permissions';
+import { registerWorker } from './src/permissions';
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [resetting, setResetting] = useState(RESET_LINK.opened);
+  const [account, setAccount] = useState(false);
+  const [permsDone, setPermsDone] = useState(null);
+  useEffect(() => { permsAsked().then(setPermsDone); registerWorker(); }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setResetting(true);
+      if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
+      setSession(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies(name, kind)').eq('id', uid).single();
+    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, brand_color, brand_logo)').eq('id', uid).single();
+    if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
-  if (!ready) return null;
+  if (!ready) return <Shell><L>Loading…</L></Shell>;
   if (!session) return <Shell><Login /></Shell>;
+  if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
   if (!profile) return <Shell><L>Loading your account…</L></Shell>;
+  if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
   if (!profile.popia_consent_at) return <Shell><Consent uid={uid} onDone={loadProfile} /></Shell>;
+  if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
   if (profile.role !== 'admin' && !profile.company_id) {
     return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
   }
 
+  if (chosenRole && chosenRole !== profile.role) {
+    return <Shell><H>Different profile</H><L>{`You picked ${ROLE_NAME[chosenRole]}, but this login is set up as ${ROLE_NAME[profile.role] ?? profile.role}.`}</L>
+      <Btn title={`Continue as ${ROLE_NAME[profile.role] ?? profile.role}`} onPress={() => { chosenRole = null; loadProfile(); }} />
+      <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; supabase.auth.signOut(); }} /></Shell>;
+  }
   const props = { uid, profile, Shell };
-  if (profile.role === 'driver') return <Driver {...props} />;
-  if (profile.role === 'dispatcher') return <Control {...props} />;
-  if (profile.role === 'client') return <Client {...props} />;
-  return <Admin {...props} />;
+  const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
+  return <AccountButton.Provider value={() => setAccount(true)}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
 }
 
+// Lets the top bar show an "Account" button once someone is signed in.
+const AccountButton = createContext(null);
+// The signed-in profile, so the shell can show the help chat.
+const HelpRole = createContext(null);
+
 export function Shell({ children, wide }) {
+  const openAccount = useContext(AccountButton);
+  const helpRole = useContext(HelpRole);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.white }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
+      <Glow />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.wrap, { maxWidth: wide ? 1100 : 640 }]} keyboardShouldPersistTaps="handled">
-          <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />
+          <View style={styles.top}>
+            <BrandLogo />
+            {openAccount ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={8}
+                style={({ pressed }) => [styles.acct, GLASS, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.acctText}>Account</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {children}
+          {BRAND.logo ? <Text style={styles.powered}>Powered by TSN Kunye Fleet</Text> : null}
         </ScrollView>
       </KeyboardAvoidingView>
+      {helpRole ? <HelpChat role={helpRole} /> : null}
     </SafeAreaView>
   );
 }
 
+// The company's own logo when it has set one, otherwise the TSN Kunye logo.
+function BrandLogo() {
+  const [failed, setFailed] = useState(false);
+  const url = !failed && logoUrl(BRAND.logo);
+  if (url) {
+    return <Image source={{ uri: url }} onError={() => setFailed(true)} style={styles.brandLogo} resizeMode="contain"
+      accessibilityLabel={BRAND.name ? `${BRAND.name} logo` : 'Company logo'} />;
+  }
+  return <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />;
+}
+
+// Soft red light behind the content, like the hero on tsnkunye.co.za.
+function Glow() {
+  const blur = Platform.OS === 'web' ? { filter: 'blur(90px)' } : { opacity: 0.5 };
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+      <View style={[styles.orb, { top: -120, right: -140, width: 420, height: 420, backgroundColor: alpha(C.red, 0.22) }, blur]} />
+      <View style={[styles.orb, { top: '38%', left: '30%', width: 360, height: 360, backgroundColor: alpha(C.red, 0.08) }, blur]} />
+      <View style={[styles.orb, { bottom: -160, left: -160, width: 380, height: 380, backgroundColor: alpha(C.redDark, 0.14) }, blur]} />
+    </View>
+  );
+}
+
+const ROLES = [
+  ['driver', 'Driver', 'Cell number and password'],
+  ['dispatcher', 'Control room', 'Dispatch and live map'],
+  ['client', 'Client', 'Book loads and approve PODs'],
+  ['admin', 'Admin', 'Users, companies and trucks'],
+];
+const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
+let chosenRole = null;
+
 function Login() {
-  const [mode, setMode] = useState('phone');
+  const [role, setRole] = useState(null);
+  const [forgot, setForgot] = useState(null); // email to prefill, or null
+  function pick(r) { chosenRole = r; setRole(r); }
+  if (!role) {
+    return (
+      <>
+        <Eyebrow text="FLEET · LIVE LOADS · POD" />
+        <View>
+          <Text style={styles.hero}>Bridging the gap</Text>
+          <Text style={[styles.hero, { color: C.redInk }]}>on every load.</Text>
+        </View>
+        <L>Who are you signing in as?</L>
+        <Notice text={RESET_LINK.error} tone="warn" />
+        <View style={styles.list}>
+          {ROLES.map(([k, name, sub], i) => (
+            <Pressable key={k} accessibilityRole="button" onPress={() => pick(k)}
+              style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { backgroundColor: C.fill }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{name}</Text>
+                <Text style={styles.rowSub}>{sub}</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Footer />
+      </>
+    );
+  }
+  if (role !== 'driver' && (forgot !== null || RESET_LINK.error)) {
+    return <><ForgotEmail start={forgot ?? ''} onBack={() => { RESET_LINK.error = ''; setForgot(null); }} /><Footer /></>;
+  }
   return (
     <>
-      <H>Welcome</H>
-      <Tabs value={mode} onChange={setMode} tabs={[['phone', 'Driver: cell number'], ['email', 'Email and password']]} />
-      {mode === 'phone' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin />}
+      <Eyebrow text={ROLE_NAME[role].toUpperCase()} />
+      <H>Sign in</H>
+      {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
+      <Btn title="Back: pick a different profile" kind="ghost" onPress={() => pick(null)} />
+      <Footer />
     </>
   );
 }
 
-function EmailLogin() {
+function Footer() {
+  return (
+    <View style={{ gap: 4, marginTop: 8 }}>
+      <Text style={styles.foot}>🔒 Secure, encrypted sign-in. Your data is handled under POPIA.</Text>
+      <Text style={styles.foot}>Trouble signing in? Ask your control room or your TSN Kunye contact.</Text>
+    </View>
+  );
+}
+
+function EmailLogin({ onForgot }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const pw = useRef(null);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
   async function go() {
     setErr('');
-    if (!email.trim() || !password) return setErr('Enter your email and password.');
+    if (!validEmail) return setErr('Enter a valid email address, like name@company.co.za.');
+    if (!password) return setErr('Enter your password.');
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
-    if (error) setErr('That email and password did not match. Try again.');
+    if (error) { setPassword(''); setErr(authMessage(error, 'That email and password did not match. Try again, or reset your password.')); }
   }
+
   return (
     <>
-      <L>Control room, clients and admins: sign in with the details your admin gave you.</L>
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
+      <L>Sign in with the email and password your admin gave you.</L>
+      <Field label="Email" value={email} onChangeText={setEmail} autoFocus autoCapitalize="none" autoCorrect={false}
+        keyboardType="email-address" inputMode="email" autoComplete="username" textContentType="username"
+        returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} blurOnSubmit={false} placeholder="name@company.co.za" />
+      <PasswordField ref={pw} value={password} onChangeText={setPassword} autoComplete="current-password"
+        textContentType="password" returnKeyType="go" onSubmitEditing={go} />
+      <Pressable accessibilityRole="link" onPress={() => onForgot(email.trim())} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+        <Text style={styles.link}>Forgot password?</Text>
+      </Pressable>
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />
+    </>
+  );
+}
+
+// Sends a reset link. Always shows the same message, so nobody can use it to check who has an account.
+function ForgotEmail({ start, onBack }) {
+  const [email, setEmail] = useState(start);
+  const [err, setErr] = useState(RESET_LINK.error);
+  const [sent, setSent] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function send() {
+    setErr('');
+    const e = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return setErr('Enter a valid email address.');
+    if (e.endsWith('@drivers.tsnkunye.co.za')) return setErr('Drivers: ask your control room to reset your password.');
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(e, { redirectTo: SITE_URL });
+    setBusy(false);
+    const msg = authMessage(error, '');
+    if (msg) return setErr(msg);
+    setSent(e); setWait(60);
+  }
+
+  return (
+    <>
+      <Eyebrow text="FORGOT PASSWORD" />
+      <H>Reset your password</H>
+      {sent ? (
+        <Notice text={`If ${sent} has an account, we've emailed it a link to set a new password. The link works once and expires in an hour. Check your spam folder too.`} />
+      ) : (
+        <L>Enter your email and we'll send you a link to set a new password.</L>
+      )}
+      <Field label="Email" value={email} onChangeText={setEmail} autoFocus autoCapitalize="none" autoCorrect={false}
+        keyboardType="email-address" inputMode="email" autoComplete="username" textContentType="username"
+        returnKeyType="send" onSubmitEditing={send} placeholder="name@company.co.za" />
+      <ErrorText text={err} />
+      <Btn title={sent ? (wait ? `Send again in ${wait}s` : 'Send the link again') : 'Send reset link'} onPress={send} busy={busy} disabled={wait > 0} />
+      <Btn title="Back to sign in" kind="ghost" onPress={onBack} />
     </>
   );
 }
@@ -97,6 +264,8 @@ function PhonePasswordLogin() {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState(false);
+  const pw = useRef(null);
   async function go() {
     setErr('');
     const e164 = toE164(phone);
@@ -105,15 +274,135 @@ function PhonePasswordLogin() {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: driverEmail(e164), password });
     setBusy(false);
-    if (error) setErr('That cell number and password did not match. Try again, or ask your control room.');
+    if (error) { setPassword(''); setErr(authMessage(error, 'That cell number and password did not match. Try again, or ask your control room.')); }
   }
   return (
     <>
       <L>Drivers: sign in with your cell number and the password your control room gave you.</L>
-      <Field label="Cell number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="082 123 4567" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={go} />
+      <Field label="Cell number" value={phone} onChangeText={setPhone} autoFocus keyboardType="phone-pad" inputMode="tel"
+        autoComplete="username" textContentType="username" placeholder="082 123 4567"
+        returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} blurOnSubmit={false} />
+      <PasswordField ref={pw} value={password} onChangeText={setPassword} autoComplete="current-password"
+        textContentType="password" returnKeyType="go" onSubmitEditing={go} />
+      <Pressable accessibilityRole="button" onPress={() => setHelp((h) => !h)} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+        <Text style={styles.link}>Forgot password?</Text>
+      </Pressable>
+      {help ? <Notice tone="info" text="Call or WhatsApp your control room. They can reset your password in the app and give you a new one. You can change it under Account once you're signed in." /> : null}
       <ErrorText text={err} />
       <Btn title="Sign in" onPress={go} busy={busy} />
+    </>
+  );
+}
+
+// Shown after someone opens the reset link from their email.
+function NewPassword({ onDone }) {
+  const [pw1, setPw1] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const confirm = useRef(null);
+  const rules = passwordRules(pw1);
+  async function save() {
+    setErr('');
+    if (!rules.every(([, ok]) => ok)) return setErr('Your new password needs to meet all the rules below.');
+    if (pw1 !== pw2) return setErr("The two passwords don't match.");
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw1 });
+    setBusy(false);
+    if (error) return setErr(/different|same/i.test(error.message ?? '') ? 'Pick a password you have not used here before.' : authMessage(error, 'We could not save that password. Ask for a new reset link and try again.'));
+    setDone(true);
+  }
+  if (done) return (
+    <>
+      <Eyebrow text="PASSWORD CHANGED" />
+      <H>You're all set</H>
+      <Notice text="Your new password is saved. Use it next time you sign in." />
+      <Btn title="Continue" onPress={onDone} />
+    </>
+  );
+  return (
+    <>
+      <Eyebrow text="RESET PASSWORD" />
+      <H>Set a new password</H>
+      <NewPasswordFields pw1={pw1} setPw1={setPw1} pw2={pw2} setPw2={setPw2} confirm={confirm} onSubmit={save} rules={rules} autoFocus />
+      <ErrorText text={err} />
+      <Btn title="Save new password" onPress={save} busy={busy} />
+      <Btn title="Cancel and sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+    </>
+  );
+}
+
+function NewPasswordFields({ pw1, setPw1, pw2, setPw2, confirm, onSubmit, rules, autoFocus, first }) {
+  return (
+    <>
+      <PasswordField ref={first} label="New password" value={pw1} onChangeText={setPw1} autoFocus={autoFocus}
+        autoComplete="new-password" textContentType="newPassword" passwordRules="minlength: 8; required: lower; required: digit;"
+        returnKeyType="next" onSubmitEditing={() => confirm.current?.focus()} blurOnSubmit={false} />
+      <Checklist items={rules} />
+      <PasswordField ref={confirm} label="Type it again" value={pw2} onChangeText={setPw2}
+        autoComplete="new-password" textContentType="newPassword" returnKeyType="done" onSubmitEditing={onSubmit} />
+      {pw2 ? <Checklist items={[['Both passwords match', pw1 === pw2]]} /> : null}
+    </>
+  );
+}
+
+// Signed-in account page: who you are, change password, sign out.
+function Account({ profile, email, onClose }) {
+  const [current, setCurrent] = useState('');
+  const [pw1, setPw1] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const newRef = useRef(null);
+  const confirm = useRef(null);
+  const rules = passwordRules(pw1);
+  const isDriver = email?.endsWith('@drivers.tsnkunye.co.za');
+  const signIn = isDriver ? '+' + email.split('@')[0] : email;
+
+  async function change() {
+    setErr(''); setOk('');
+    if (!current) return setErr('Enter your current password.');
+    if (!rules.every(([, v]) => v)) return setErr('Your new password needs to meet all the rules.');
+    if (pw1 !== pw2) return setErr("The two new passwords don't match.");
+    if (pw1 === current) return setErr('Your new password must be different from the current one.');
+    setBusy(true);
+    // Check the current password first, so a phone left unlocked can't be used to take over the account.
+    const check = await supabase.auth.signInWithPassword({ email, password: current });
+    if (check.error) { setBusy(false); return setErr(authMessage(check.error, 'Your current password is not right.')); }
+    const { error } = await supabase.auth.updateUser({ password: pw1 });
+    setBusy(false);
+    if (error) return setErr(authMessage(error, 'We could not save that password. Try again.'));
+    setCurrent(''); setPw1(''); setPw2('');
+    setOk('Password changed. Use the new one next time you sign in.');
+  }
+
+  return (
+    <>
+      <Eyebrow text="ACCOUNT" />
+      <H>{profile.full_name || 'Your account'}</H>
+      <Card>
+        <Text style={styles.k}>Signed in with</Text><Text style={styles.v}>{signIn}</Text>
+        <Text style={styles.k}>Profile</Text><Text style={styles.v}>{ROLE_NAME[profile.role] ?? profile.role}</Text>
+        {profile.companies?.name ? <><Text style={styles.k}>Company</Text><Text style={styles.v}>{profile.companies.name}</Text></> : null}
+      </Card>
+      <Card style={{ gap: 14 }}>
+        <Text style={styles.cardTitle}>Change password</Text>
+        <PasswordField label="Current password" value={current} onChangeText={setCurrent} autoComplete="current-password"
+          textContentType="password" returnKeyType="next" onSubmitEditing={() => newRef.current?.focus()} blurOnSubmit={false} />
+        <NewPasswordFields first={newRef} pw1={pw1} setPw1={setPw1} pw2={pw2} setPw2={setPw2} confirm={confirm} onSubmit={change} rules={rules} />
+        <ErrorText text={err} />
+        <Notice text={ok} />
+        <Btn title="Change password" onPress={change} busy={busy} />
+      </Card>
+      <Card><Permissions role={profile.role} /></Card>
+      {profile.role === 'dispatcher' && profile.companies?.id ? <Card><RateCards company={profile.companies} /></Card> : null}
+      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
+      <Btn title="Back" kind="secondary" onPress={onClose} />
+      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />
+      <Text style={styles.foot}>To see or delete the data we hold about you (POPIA), ask your TSN Kunye contact.</Text>
     </>
   );
 }
@@ -197,7 +486,25 @@ function Consent({ uid, onDone }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, gap: 16, paddingBottom: 48, width: '100%', alignSelf: 'center' },
-  logo: { width: 210, height: 36, marginBottom: 4 },
-  li: { fontSize: 17, color: C.ink }
+  wrap: { padding: 20, gap: 16, paddingBottom: 96, width: '100%', alignSelf: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 4 },
+  logo: { width: 170, height: 30 },
+  brandLogo: { width: 180, height: 44 },
+  powered: { color: C.mut, fontSize: 12, textAlign: 'center', marginTop: 8, fontFamily: FONT },
+  li: { fontSize: 17, color: C.ink, fontFamily: FONT },
+  list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.rim, ...SHADOW },
+  hero: { fontSize: 40, lineHeight: 44, fontWeight: '800', color: C.ink, letterSpacing: -1, fontFamily: FONT },
+  orb: { position: 'absolute', borderRadius: 999 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 18, paddingVertical: 10, gap: 12 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  rowTitle: { fontSize: 17, fontWeight: '600', color: C.ink, fontFamily: FONT },
+  rowSub: { fontSize: 14, color: C.mut, marginTop: 2, fontFamily: FONT },
+  chev: { fontSize: 26, color: C.redInk, fontWeight: '400' },
+  link: { color: C.redInk, fontSize: 15, fontWeight: '600', fontFamily: FONT },
+  foot: { color: C.mut, fontSize: 13, textAlign: 'center', fontFamily: FONT },
+  acct: { borderRadius: 999, borderWidth: 1, borderColor: C.rim, paddingHorizontal: 14, paddingVertical: 8, ...SHADOW },
+  acctText: { color: C.ink, fontSize: 14, fontWeight: '600', fontFamily: FONT },
+  k: { color: C.mut, fontSize: 13, fontFamily: FONT },
+  v: { color: C.ink, fontSize: 17, fontWeight: '600', marginBottom: 6, fontFamily: FONT },
+  cardTitle: { color: C.ink, fontSize: 20, fontWeight: '700', fontFamily: FONT }
 });

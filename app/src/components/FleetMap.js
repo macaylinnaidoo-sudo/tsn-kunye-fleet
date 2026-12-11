@@ -11,7 +11,7 @@ export default function FleetMap({ points, height = 360 }) {
     ? Math.max(0.5, Math.max(...valid.map((p) => p.lat)) - Math.min(...valid.map((p) => p.lat)), Math.max(...valid.map((p) => p.lng)) - Math.min(...valid.map((p) => p.lng))) * 1.4
     : 4;
   return (
-    <View style={{ height, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+    <View style={{ height, borderRadius: 24, overflow: 'hidden' }}>
       <MapView style={{ flex: 1 }} initialRegion={{ latitude: lat, longitude: lng, latitudeDelta: spread, longitudeDelta: spread }}>
         {valid.map((p) => (
           <Marker key={p.key} coordinate={{ latitude: p.lat, longitude: p.lng }} title={p.title} description={p.subtitle} pinColor={p.color ?? C.red} />

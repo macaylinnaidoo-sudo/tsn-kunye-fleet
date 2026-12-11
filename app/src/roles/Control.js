@@ -1,40 +1,55 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { supabase, C, timeOf } from '../lib';
-import { Btn, Card, H, L, Pill } from '../ui';
+import { alertUser } from '../permissions';
+import { VoicePlayer } from '../components/VoiceNote';
+import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
 import FleetMap from '../components/FleetMap';
+import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
 // Control room: used by dispatchers, and inside the admin view.
-export function ControlBody({ profile }) {
+export function ControlBody({ profile, bottomTabs = true }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
   const [loads, setLoads] = useState([]);
   const [locs, setLocs] = useState([]);
   const [issues, setIssues] = useState([]);
   const [checks, setChecks] = useState([]);
+  const [today, setToday] = useState(0);
 
   const refresh = useCallback(async () => {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
-    const [{ data: l }, { data: d }, { data: i }, { data: c }] = await Promise.all([
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const [{ data: l }, { data: d }, { data: i }, { data: c }, { count: t }] = await Promise.all([
       supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)').in('status', OPEN).order('pickup_at', { nullsFirst: false }).order('created_at', { ascending: false }),
       supabase.from('driver_locations').select('*, profiles(full_name)').order('updated_at', { ascending: false }),
       supabase.from('issues').select('*, profiles(full_name)').eq('status', 'open').order('created_at', { ascending: false }),
-      supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false })
+      supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
+      supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
-    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []);
+    setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0);
   }, []);
 
   useEffect(() => {
     refresh();
     const ch = supabase.channel('control-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads' }, (e) => {
+        const l = e.new;
+        if (l?.status === 'requested' && e.eventType === 'INSERT') alertUser(`book-${l.id}`, 'New booking', `${l.pickup_name} to ${l.drop_name}`);
+        if (l?.status === 'disputed') alertUser(`dispute-${l.id}`, 'Delivery disputed', `${l.ref ?? ''} ${l.pickup_name} to ${l.drop_name}`.trim());
+        refresh();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'issues' }, (e) => {
+        const i = e.new;
+        alertUser(`issue-${i.id}`, 'Driver alert', `${i.kind ?? 'Issue'}${i.note ? `: ${i.note}` : ''}`);
+        refresh();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicle_checks' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -44,9 +59,18 @@ export function ControlBody({ profile }) {
 
   const waiting = loads.filter((l) => l.status === 'requested').length;
   const faults = checks.filter((c) => c.faults > 0);
+  const moving = loads.filter((l) => ['at_pickup', 'in_transit', 'at_drop'].includes(l.status)).length;
+  const pods = loads.filter((l) => l.status === 'delivered').length;
+  const alerts = issues.length + faults.length;
   return (
     <View style={{ gap: 14 }}>
-      <Tabs value={tab} onChange={setTab} tabs={[
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <Stat value={today} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
+        <Stat value={moving} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
+        <Stat value={pods} label="PODs awaiting client" tone="warn" onPress={() => setTab('loads')} />
+        <Stat value={alerts} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
+      </View>
+      <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
         ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', issues.length + faults.length || ''], ['new', 'New load']
       ]} />
 
@@ -69,6 +93,7 @@ export function ControlBody({ profile }) {
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.bad }}>{i.kind} · {i.profiles?.full_name}</Text>
               <Text style={{ fontSize: 15, color: C.bad }}>{timeOf(i.created_at)}{i.note ? ` · ${i.note}` : ''}</Text>
               {i.photo_path && <Photo path={i.photo_path} />}
+              {i.voice_path && <VoicePlayer path={i.voice_path} />}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
                 <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />
@@ -97,13 +122,25 @@ export function ControlBody({ profile }) {
 }
 
 export default function Control({ profile, Shell }) {
+  const [b, refreshBilling, setB] = useBilling();
+  const [billing, setBilling] = useState(false);
+  useEffect(() => { const t = setInterval(refreshBilling, 10 * 60 * 1000); return () => clearInterval(t); }, [refreshBilling]);
+  const locked = b && ['suspended', 'cancelled'].includes(b.status);
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View><H>Control room</H><L>{profile.companies?.name}</L></View>
-        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {b && !locked && !billing ? <Btn title="Billing" kind="secondary" onPress={() => setBilling(true)} /> : null}
+          <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+        </View>
       </View>
-      <ControlBody profile={profile} />
+      {locked || billing
+        ? <Billing b={b} setB={setB} onBack={() => { setBilling(false); refreshBilling(); }} />
+        : (<>
+          <BillingBanner b={b} onOpen={() => setBilling(true)} />
+          <ControlBody profile={profile} />
+        </>)}
     </Shell>
   );
 }

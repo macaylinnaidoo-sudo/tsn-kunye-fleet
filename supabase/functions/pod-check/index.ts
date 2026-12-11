@@ -1,6 +1,9 @@
 // AI POD check: reads the proof-of-delivery photo with Claude and records what it finds.
 // Secrets needed: ANTHROPIC_API_KEY (and optionally CLAUDE_MODEL).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import Anthropic from 'npm:@anthropic-ai/sdk';
+
+const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -50,34 +53,52 @@ Deno.serve(async (req) => {
     const prompt = `You check proof-of-delivery (POD) documents for a South African trucking company.
 Booking: ${load.goods || 'goods'}, ${load.weight_t ?? 'unknown'} t, PO ${load.po_number || 'none'}, from ${load.pickup_name} to ${load.drop_name}.
 Driver entered: receiver "${pod.receiver_name}", seal number "${pod.seal_no || 'none'}".
-Read the photo(s) of the signed delivery note and reply with JSON only, no other text:
-{"signature_present": true|false, "receiver_name_on_document": string|null, "stamp_present": true|false, "date_on_document": string|null,
- "quantity_on_document": string|null, "seal_number_on_document": string|null, "handwritten_notes": string|null,
- "exceptions": [string], "verdict": "clean"|"exceptions", "summary": string}
+Read the photo(s) of the signed delivery note and fill in the result.
 List as exceptions: missing signature, missing stamp, quantity different from the booking, seal number different from the driver's, any damage or shortage notes, or an unreadable document. Keep the summary to one sentence.`;
 
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({
+    const str = { type: ['string', 'null'] };
+    const schema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['signature_present', 'receiver_name_on_document', 'stamp_present', 'date_on_document', 'quantity_on_document',
+        'seal_number_on_document', 'handwritten_notes', 'exceptions', 'verdict', 'summary'],
+      properties: {
+        signature_present: { type: 'boolean' },
+        receiver_name_on_document: str,
+        stamp_present: { type: 'boolean' },
+        date_on_document: str,
+        quantity_on_document: str,
+        seal_number_on_document: str,
+        handwritten_notes: str,
+        exceptions: { type: 'array', items: { type: 'string' } },
+        verdict: { type: 'string', enum: ['clean', 'exceptions'] },
+        summary: { type: 'string' }
+      }
+    };
+
+    let out;
+    try {
+      // max_tokens leaves room for thinking (on by default on current models); 800 was used up before any text came back.
+      out = await anthropic.messages.create({
         model: Deno.env.get('CLAUDE_MODEL') ?? 'claude-haiku-5-5',
-        max_tokens: 800,
+        max_tokens: 16000,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema } },
         messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }]
-      })
-    });
-    const out = await res.json();
-    if (!res.ok) {
-      await db.from('pods').update({ ai_status: 'error', ai_check: { error: out?.error?.message ?? 'AI request failed' } }).eq('id', pod_id);
+      } as Anthropic.MessageCreateParamsNonStreaming);
+    } catch (e) {
+      const msg = e instanceof Anthropic.APIError ? `${e.status ?? ''} ${e.message}`.trim() : String(e);
+      await db.from('pods').update({ ai_status: 'error', ai_check: { error: msg } }).eq('id', pod_id);
       return json({ error: 'AI check failed' }, 502);
     }
-    const text: string = (out.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
-    const match = text.match(/\{[\s\S]*\}/);
+
+    const text = out.content.filter((c) => c.type === 'text').map((c) => (c as Anthropic.TextBlock).text).join('');
     let check;
-    try { check = JSON.parse(match ? match[0] : text); } catch { check = { verdict: 'exceptions', exceptions: ['AI reply could not be read'], summary: text.slice(0, 300) }; }
+    if (out.stop_reason !== 'end_turn') {
+      const why = out.stop_reason === 'refusal' ? 'AI declined to read this document' : `AI reply was cut off (${out.stop_reason})`;
+      check = { verdict: 'exceptions', exceptions: [why], summary: '', stop_reason: out.stop_reason };
+    } else {
+      try { check = JSON.parse(text); } catch { check = { verdict: 'exceptions', exceptions: ['AI reply could not be read'], summary: text.slice(0, 300) }; }
+    }
     const status = check.verdict === 'clean' ? 'clean' : 'exceptions';
 
     await db.from('pods').update({ ai_status: status, ai_check: check }).eq('id', pod_id);

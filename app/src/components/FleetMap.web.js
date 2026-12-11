@@ -13,7 +13,7 @@ export default function FleetMap({ points, height = 360 }) {
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox.join(',')}&layer=mapnik${marker}`;
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ height, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+      <View style={{ height, borderRadius: 24, overflow: 'hidden' }}>
         <iframe title="Map" src={src} style={{ border: 0, width: '100%', height: '100%' }} />
       </View>
       {valid.map((p) => (
@@ -24,7 +24,7 @@ export default function FleetMap({ points, height = 360 }) {
             <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{p.title}</Text>
             <Text style={{ fontSize: 14, color: C.mut }}>{p.subtitle}</Text>
           </View>
-          <Text style={{ fontSize: 14, color: C.red, fontWeight: '700' }}>Open map</Text>
+          <Text style={{ fontSize: 14, color: C.redInk, fontWeight: '700' }}>Open map</Text>
         </Pressable>
       ))}
       {!valid.length && <Text style={{ color: C.mut, fontSize: 15 }}>No trucks are sharing their location right now. Drivers share it while clocked in.</Text>}

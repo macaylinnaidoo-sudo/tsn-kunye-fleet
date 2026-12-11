@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { supabase, metres } from '../lib';
+import { alertUser } from '../permissions';
 import Home from '../screens/Home';
 import Check from '../screens/Check';
 import Job from '../screens/Job';
@@ -31,7 +32,12 @@ export default function Driver({ uid, profile, Shell }) {
   useEffect(() => {
     refresh();
     const ch = supabase.channel('driver-' + uid)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `driver_id=eq.${uid}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'loads', filter: `driver_id=eq.${uid}` }, (e) => {
+        const l = e.new;
+        if (l?.status === 'assigned') alertUser(`job-${l.id}`, 'New job', `${l.pickup_name} to ${l.drop_name}`);
+        if (l?.status === 'cancelled') alertUser(`cancel-${l.id}`, 'Job cancelled', `${l.pickup_name} to ${l.drop_name}`);
+        refresh();
+      })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [uid, refresh]);

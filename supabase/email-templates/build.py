@@ -94,10 +94,16 @@ EMAILS = {
     subject="You're invited to TSN Kunye Fleet",
     preheader='Accept your invitation and set your password.',
     title="You're invited to TSN Kunye Fleet",
-    intro=p('Hi there,') + p('You have been invited to TSN Kunye Fleet, the app for booking, tracking and proving delivery of loads. Tap the button to accept and set your password.'),
-    button='Accept invitation', url='{{ .ConfirmationURL }}',
-    after='',
-    note='This invitation expires in 1 hour. If you were not expecting it, you can ignore this email.'),
+    intro='{{ if .Data.invite }}' + p('Hi {{ if .Data.full_name }}{{ .Data.full_name }}{{ else }}there{{ end }},') +
+      p('<strong>{{ .Data.invite.transporter_name }}</strong> moves loads for <strong>{{ .Data.invite.customer_name }}</strong> and uses TSN Kunye Fleet to book, track and prove delivery. They have invited you to a free client account, so you can follow your loads live, see proof of delivery and book trucks.') +
+      '{{ else }}' + p('Hi there,') + p('You have been invited to TSN Kunye Fleet, the app for booking, tracking and proving delivery of loads. Tap the button to accept and set your password.') + '{{ end }}',
+    button='Accept and fill in your details', url='{{ .ConfirmationURL }}',
+    after='{{ if .Data.invite }}' + p('<strong>What happens next</strong>') +
+      '<ol style="margin:0 0 16px 20px;padding:0;font-size:16px;line-height:24px;color:#1c1c1e;">'
+      '<li style="margin-bottom:6px;">Check your company details, add your VAT number and address if you like, and choose a password.</li>'
+      '<li style="margin-bottom:6px;">Your loads with {{ .Data.invite.transporter_name }} appear in your account straight away.</li>'
+      '<li>Client accounts are free. You can delete yours at any time under Account.</li></ol>{{ end }}',
+    note='This invitation link works once and expires in 1 hour. If it has expired, ask the person who invited you to send it again. If you were not expecting it, you can ignore this email.'),
   'reauthentication': dict(
     subject='Your TSN Kunye Fleet security code',
     preheader='Your one-time security code.',

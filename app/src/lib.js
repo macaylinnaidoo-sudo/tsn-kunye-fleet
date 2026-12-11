@@ -209,3 +209,17 @@ export function confirmAction(title, message, okText, onOk) {
   if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onOk(); return; }
   Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: okText, style: 'destructive', onPress: onOk }]);
 }
+
+// Calls an edge function and turns its { error } reply into a readable Error.
+export async function callFn(name, body) {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error ?? msg; } catch {}
+    throw new Error(msg);
+  }
+  return data;
+}
+
+// Sends one of the control room's own customers the onboarding form.
+export const inviteCustomer = (customer_id, email) => callFn('customer-invite', { action: 'send', customer_id, email });

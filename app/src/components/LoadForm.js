@@ -1,7 +1,8 @@
 import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { supabase, C, FONT } from '../lib';
-import { Btn, Card, ErrorText, Field, L, PillButton } from '../ui';
+import { supabase, C, FONT, notify, inviteCustomer } from '../lib';
+import { Btn, Card, ErrorText, Field, L, PillButton, Pills } from '../ui';
+import { ADD_WAYS } from './Customers';
 import MapPicker from './MapPicker';
 import { rand } from './RateCards';
 
@@ -115,12 +116,12 @@ export default function LoadForm({ mode, profile, onDone }) {
     if (km == null || !billTo) return undefined;
     let live = true;
     const transporter = mode === 'client' ? other : profile.company_id;
-    const client = mode === 'client' ? profile.company_id : (other || null);
+    const client = mode === 'client' ? profile.company_id : (other || customers.find((c) => c.id === customer)?.client_company_id || null);
     if (!transporter) { setQuote({}); return undefined; }
     supabase.rpc('quote_price', { p_transporter: transporter, p_client: client, p_km: km, p_tonnes: weight ? Number(weight) || 0 : 0 })
       .then(({ data }) => live && setQuote(data?.[0] ?? {}));
     return () => { live = false; };
-  }, [km, other, billTo, weight, mode]);
+  }, [km, other, customer, billTo, weight, mode]);
 
   // A client books with a transporter; the control room or admin books for a client.
   const otherKind = mode === 'client' ? 'transporter' : 'client';
@@ -130,8 +131,8 @@ export default function LoadForm({ mode, profile, onDone }) {
       if (data?.length === 1 && !own) setOther(data[0].id);
     });
     if (own) {
-      supabase.from('customers').select('id, name').eq('transporter_id', profile.company_id).eq('archived', false).order('name')
-        .then(({ data }) => setCustomers(data ?? []));
+      supabase.from('customers').select('id, name, client_company_id').eq('transporter_id', profile.company_id).eq('archived', false).order('name')
+        .then(({ data }) => { setCustomers(data ?? []); if (!data?.length) setNewCust({ ...NEW_CUST }); });
     }
   }, [otherKind, own, profile.company_id]);
 
@@ -151,13 +152,19 @@ export default function LoadForm({ mode, profile, onDone }) {
     }
     setBusy(true);
     let customer_id = customer;
+    let invited = '';
     if (own && !other && !customer && newCust) {
-      const c = Object.fromEntries(Object.entries(newCust).map(([k, v]) => [k, (v ?? '').trim() || null]));
+      if (newCust.way === 'form' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((newCust.email ?? '').trim())) { setBusy(false); return setErr('Enter the customer\'s email so we can send them the form.'); }
+      const { way, ...fields } = newCust;
+      const c = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, (v ?? '').trim() || null]));
       const { data, error } = await supabase.from('customers').insert({ transporter_id: profile.company_id, ...c }).select('id, name').single();
       if (error) { setBusy(false); return setErr('Could not save the customer. ' + error.message); }
       customer_id = data.id;
       setCustomers((l) => [...l, data].sort((a, b) => a.name.localeCompare(b.name)));
       setCustomer(data.id); setNewCust(null);
+      if (way === 'form') {
+        try { await inviteCustomer(data.id, c.email); invited = c.email; } catch (e) { invited = `not sent (${e.message}). Send it again under Customers.`; }
+      }
     }
     const row = {
       transporter_id: mode === 'client' ? other : (profile.role === 'admin' ? null : profile.company_id),
@@ -179,6 +186,7 @@ export default function LoadForm({ mode, profile, onDone }) {
     const { error } = await supabase.from('loads').insert(row);
     setBusy(false);
     if (error) return setErr('Could not save the load. ' + error.message);
+    if (invited) notify('Load saved', invited.includes('@') ? `Onboarding form sent to ${invited}. You get an alert when they finish it.` : `Onboarding form ${invited}`);
     onDone();
   }
 
@@ -186,28 +194,29 @@ export default function LoadForm({ mode, profile, onDone }) {
     <View style={{ gap: 14 }}>
       <Card>
         <L>{mode === 'client' ? 'Transporter' : own ? 'Customer' : 'Client'}</L>
-        {own && companies.length > 0 && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Clients on the app (they track the load and approve delivery)</Text>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {companies.map((c) => <Chip key={c.id} on={other === c.id} text={c.name} onPress={() => choose('client', c.id)} />)}
-          {!companies.length && !own && <L>{mode === 'client' ? 'No transporters are taking bookings yet.' : 'No client companies yet. An admin adds them.'}</L>}
-        </View>
         {own && (
           <>
-            <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Your own customers (not on the app)</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {customers.map((c) => <Chip key={c.id} on={customer === c.id} text={c.name} onPress={() => choose('customer', c.id)} />)}
-              <Chip on={!!newCust} text="+ New customer" onPress={() => { setOther(null); setCustomer(null); setNewCust({ name: '', contact_name: '', phone: '', email: '' }); }} />
+              <Chip on={!!newCust} text="+ Add own customer" onPress={() => { setOther(null); setCustomer(null); setNewCust({ ...NEW_CUST }); }} />
             </View>
             {newCust && (
               <View style={{ gap: 10 }}>
+                <Pills items={ADD_WAYS} value={newCust.way} onChange={(w) => setNewCust((x) => ({ ...x, way: w }))} />
+                {newCust.way === 'form' && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>We save the load now and email them a short form. Once they fill it in they get a free client account, see this load live and approve the delivery. You get an alert when they finish.</Text>}
                 <Field label="Customer name" value={newCust.name} onChangeText={(v) => setNewCust((x) => ({ ...x, name: v }))} placeholder="Highveld Grain Co-op" />
                 <Field label="Contact person (optional)" value={newCust.contact_name} onChangeText={(v) => setNewCust((x) => ({ ...x, contact_name: v }))} />
-                <Field label="Phone (optional)" value={newCust.phone} onChangeText={(v) => setNewCust((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />
-                <Field label="Email for invoices and delivery notes (optional)" value={newCust.email} onChangeText={(v) => setNewCust((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
+                {newCust.way === 'self' && <Field label="Phone (optional)" value={newCust.phone} onChangeText={(v) => setNewCust((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />}
+                <Field label={newCust.way === 'form' ? 'Their email (the form goes here)' : 'Email (optional)'} value={newCust.email} onChangeText={(v) => setNewCust((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
               </View>
             )}
           </>
         )}
+        {own && companies.some((c) => !CUSTOMER_LINKED(customers, c.id)) && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Other clients on the app you have worked with</Text>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {companies.filter((c) => !own || !CUSTOMER_LINKED(customers, c.id)).map((c) => <Chip key={c.id} on={other === c.id} text={c.name} onPress={() => choose('client', c.id)} />)}
+          {!companies.length && !own && <L>{mode === 'client' ? 'No transporters are taking bookings yet.' : 'No client companies yet. An admin adds them.'}</L>}
+        </View>
       </Card>
       <Place label="Pickup" value={pickup} onChange={setPickup} />
       <Place label="Drop-off" value={drop} onChange={setDrop} />
@@ -242,6 +251,9 @@ export default function LoadForm({ mode, profile, onDone }) {
     </View>
   );
 }
+
+const NEW_CUST = { name: '', contact_name: '', phone: '', email: '', way: 'self' };
+const CUSTOMER_LINKED = (customers, companyId) => customers.some((c) => c.client_company_id === companyId);
 
 function Chip({ on, text, onPress }) {
   return <PillButton on={on} text={text} onPress={onPress} />;

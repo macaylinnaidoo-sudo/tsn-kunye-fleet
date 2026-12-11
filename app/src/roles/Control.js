@@ -31,6 +31,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [today, setToday] = useState(0);
   const [margins, setMargins] = useState({});
   const [expiring, setExpiring] = useState([]);
+  const [joined, setJoined] = useState([]);   // own customers who just finished the onboarding form
   const [loaded, setLoaded] = useState(false);
   const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
 
@@ -44,6 +45,9 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
       supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
+    if (profile.role === 'dispatcher') {
+      supabase.from('customers').select('id, name, onboarded_at').eq('onboarded_seen', false).not('onboarded_at', 'is', null).then(({ data }) => setJoined(data ?? []));
+    }
     setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0); setLoaded(true);
     // Margin per load, and documents that have expired or expire within 30 days (latest upload of each).
     const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -77,6 +81,11 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
         refresh();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicle_checks' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'customers' }, (e) => {
+        const c = e.new;
+        if (c?.onboarded_at && c.onboarded_seen === false) alertUser(`joined-${c.id}`, 'Customer onboarded', `${c.name} filled in the form and is now on the app`);
+        refresh();
+      })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [refresh, profile.id]);
@@ -91,7 +100,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const faults = checks.filter((c) => c.faults > 0);
   const moving = loads.filter((l) => ['at_pickup', 'in_transit', 'at_drop'].includes(l.status)).length;
   const pods = loads.filter((l) => l.status === 'delivered').length;
-  const alerts = issues.length + faults.length + expiring.length;
+  const alerts = issues.length + faults.length + expiring.length + joined.length;
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -126,6 +135,13 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
 
       {tab === 'alerts' && (
         <View style={{ gap: 10 }}>
+          {joined.map((c) => (
+            <Card key={c.id} style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>Customer onboarded · {c.name}</Text>
+              <Text style={{ fontSize: 15, color: C.ok }}>{timeOf(c.onboarded_at)} · They filled in the form and now have a client account. Their loads with you show in their account, and they approve proof of delivery.</Text>
+              <Btn title="Got it" kind="secondary" onPress={async () => { await supabase.rpc('customer_onboarded_seen', { p_customer: c.id }); refresh(); }} />
+            </Card>
+          ))}
           {issues.map((i) => (
             <Card key={i.id} style={{ backgroundColor: C.badb, borderColor: 'transparent' }}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.bad }}>{i.kind} · {i.profiles?.full_name}</Text>
@@ -159,7 +175,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               </Card>
             );
           })}
-          {!issues.length && !faults.length && !expiring.length && <L>No open alerts. All good.</L>}
+          {!issues.length && !faults.length && !expiring.length && !joined.length && <L>No open alerts. All good.</L>}
         </View>
       )}
 

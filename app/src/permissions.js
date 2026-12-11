@@ -6,8 +6,18 @@ import * as ImagePicker from 'expo-image-picker';
 
 const WEB = Platform.OS === 'web';
 
+// Some browsers (in-app browsers, Chrome's "quiet" notification prompt, Samsung Internet) never answer a
+// permission request or query. Nothing on screen may wait on them forever: give up and carry on.
+export const TIMED_OUT = 'timeout';
+export function withTimeout(promise, ms, fallback = TIMED_OUT) {
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallback),
+    new Promise((done) => setTimeout(() => done(fallback), ms))
+  ]);
+}
+
 async function query(name) {
-  try { return (await navigator.permissions.query({ name })).state; } catch { return 'prompt'; }
+  try { return (await withTimeout(navigator.permissions.query({ name }), 3000, { state: 'prompt' })).state; } catch { return 'prompt'; }
 }
 
 export function isHomeScreenApp() {
@@ -72,9 +82,14 @@ export const PERMS = {
       return Notification.permission === 'default' ? 'prompt' : Notification.permission;
     },
     async request() {
-      if (!WEB || !('Notification' in window)) return 'unsupported';
-      await registerWorker();
-      const r = await Notification.requestPermission();
+      if (!WEB || !('Notification' in window) || typeof Notification.requestPermission !== 'function') return 'unsupported';
+      registerWorker(); // in the background: a slow service worker must not hold up the question
+      // Older Safari only supports the callback form; newer browsers return a promise.
+      const asked = new Promise((done) => {
+        try { const p = Notification.requestPermission(done); if (p?.then) p.then(done, () => done('default')); } catch { done('default'); }
+      });
+      const r = await withTimeout(asked, 12000);
+      if (r === TIMED_OUT) return TIMED_OUT;
       return r === 'default' ? 'prompt' : r;
     }
   }
@@ -82,7 +97,7 @@ export const PERMS = {
 
 export async function registerWorker() {
   if (!WEB || !('serviceWorker' in navigator)) return null;
-  try { return await navigator.serviceWorker.register('/sw.js'); } catch { return null; }
+  try { return await withTimeout(navigator.serviceWorker.register('/sw.js'), 8000, null); } catch { return null; }
 }
 
 // Shows a phone notification if allowed. iPhone home-screen apps only support it through the service worker.

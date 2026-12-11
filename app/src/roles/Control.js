@@ -4,7 +4,7 @@ import { supabase, C, timeOf, STORE_APP } from '../lib';
 import { alertUser } from '../permissions';
 import { usePullRefresh } from '../native';
 import { VoicePlayer } from '../components/VoiceNote';
-import { Btn, Card, H, L, Pill, Eyebrow, Stat, SkeletonList, Grid } from '../ui';
+import { Btn, Card, H, L, Pill, Eyebrow, Stat, SkeletonList, Grid, Section } from '../ui';
 import { LoadRow, Tabs, Photo, ago } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
@@ -161,11 +161,10 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(c.photos ?? []).map((p) => <Photo key={p.path} path={p.path} size={72} />)}</View>
             </Card>
           ))}
-          <Card>
-            <L>Vehicle checks, last 2 days</L>
+          <Section icon="🚛" title="Vehicle checks, last 2 days" summary={checks.length ? `${checks.length} check${checks.length > 1 ? 's' : ''}, ${faults.length} with faults` : 'None yet'}>
             {checks.map((c) => <Text key={c.id} style={{ fontSize: 15, color: C.ink }}>{timeOf(c.created_at)} · {c.profiles?.full_name} · {c.trucks?.reg ?? 'truck'} · {c.faults ? `${c.faults} fault${c.faults > 1 ? 's' : ''}` : 'passed'}</Text>)}
             {!checks.length && <L>None yet.</L>}
-          </Card>
+          </Section>
           {expiring.map((d) => {
             const n = daysUntil(d.expires_on);
             return (

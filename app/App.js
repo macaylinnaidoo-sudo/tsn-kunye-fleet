@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
-import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills, EASE, pressedStyle, useLayout } from './src/ui';
+import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills, EASE, pressedStyle, useLayout, Section } from './src/ui';
 import { go, haptic, useBack, setScroller, pullRefresh, installState, promptInstall } from './src/native';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
@@ -581,24 +581,32 @@ function Account({ profile, email, onClose }) {
         <Text style={styles.k}>Profile</Text><Text style={styles.v}>{ROLE_NAME[profile.role] ?? profile.role}</Text>
         {profile.companies?.name ? <><Text style={styles.k}>Company</Text><Text style={styles.v}>{profile.companies.name}</Text></> : null}
       </Card>
-      <Card style={{ gap: 14 }}>
-        <Text style={styles.cardTitle}>Change password</Text>
+      <Section icon="🔑" title="Change password" summary="Pick a new password for this login">
         <PasswordField label="Current password" value={current} onChangeText={setCurrent} autoComplete="current-password"
           textContentType="password" returnKeyType="next" onSubmitEditing={() => newRef.current?.focus()} blurOnSubmit={false} />
         <NewPasswordFields first={newRef} pw1={pw1} setPw1={setPw1} pw2={pw2} setPw2={setPw2} confirm={confirm} onSubmit={change} rules={rules} />
         <ErrorText text={err} />
         <Notice text={ok} />
         <Btn title="Change password" onPress={change} busy={busy} />
-      </Card>
-      <Card><Permissions role={profile.role} /></Card>
-      {profile.role === 'dispatcher' && profile.companies?.id ? <Card><RateCards company={profile.companies} /></Card> : null}
-      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? <BrandEditor company={profile.companies} own /> : null}
-      <Card style={{ gap: 12 }}>
-        <Text style={styles.cardTitle}>Privacy and your data</Text>
+      </Section>
+      <Section icon="🔔" title="Permissions" summary="Location, camera and notifications on this device">
+        <Permissions role={profile.role} noTitle />
+      </Section>
+      {profile.role === 'dispatcher' && profile.companies?.id ? (
+        <Section icon="💰" title="Rates" summary="Your standard rate and per-client rates">
+          <RateCards company={profile.companies} noTitle />
+        </Section>
+      ) : null}
+      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? (
+        <Section icon="🎨" title="Company branding" summary="Your logo and colour in the app">
+          <BrandEditor company={profile.companies} own bare />
+        </Section>
+      ) : null}
+      <Section icon="🛡️" title="Privacy and your data" summary="Your consent, a copy of your data, delete your account">
         <L>{`You agreed to how we use your information on ${new Date(profile.popia_consent_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })}. To get a copy of your data, or to withdraw consent, email ${SUPPORT_EMAIL}.`}</L>
         <LegalLinks />
         <DeleteAccount profile={profile} email={email} />
-      </Card>
+      </Section>
       <Btn title="Back" kind="secondary" onPress={onClose} />
       <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />

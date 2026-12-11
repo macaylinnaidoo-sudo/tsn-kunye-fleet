@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
-import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills } from './src/ui';
+import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills, EASE, pressedStyle, useLayout } from './src/ui';
+import { go, haptic, useBack, setScroller, pullRefresh, installState, promptInstall } from './src/native';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
@@ -16,6 +17,7 @@ import { Register, FinishRegistration, AwaitingApproval } from './src/components
 import { LegalPage, legalPath } from './src/components/Legal';
 
 const LEGAL = legalPath();
+const WEB = Platform.OS === 'web';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -52,15 +54,17 @@ export default function App() {
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
+  // The phone's back button closes the Account page.
+  useBack(account, () => setAccount(false));
 
   if (LEGAL) return <Shell><LegalPage which={LEGAL} onBack={() => { window.location.href = '/'; }} /></Shell>;
-  if (!ready) return <Shell><L>Loading…</L></Shell>;
+  if (!ready) return <Boot text="Loading" />;
   if (!session) return <Shell><Login /></Shell>;
   if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
-  if (!profile) return <Shell><L>Loading your account…</L></Shell>;
+  if (!profile) return <Boot text="Loading your account" />;
   // A new login from the register form: create the company once the email is confirmed.
   if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
-  if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => setAccount(false)} /></Shell>;
+  if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => go(() => setAccount(false), 'back')} /></Shell>;
   if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
   }
@@ -79,7 +83,7 @@ export default function App() {
   }
   const props = { uid, profile, Shell };
   const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
-  return <AccountButton.Provider value={() => setAccount(true)}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
+  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
 }
 
 // Lets the top bar show an "Account" button once someone is signed in.
@@ -90,45 +94,196 @@ const HelpRole = createContext(null);
 export function Shell({ children, wide }) {
   const openAccount = useContext(AccountButton);
   const helpRole = useContext(HelpRole);
+  const scroll = useRef(null);
+  const [scrolled, setScrolled] = useState(false);
+  const { desktop } = useLayout();
+  usePull(scroll);
+  const header = (
+    <View nativeID="tsn-header" style={[styles.header, WEB && styles.headerWeb, desktop && { paddingHorizontal: 32 }, scrolled && styles.headerScrolled]}>
+      <View style={[styles.top, { maxWidth: wide ? 1100 : 640 }]}>
+        <BrandLogo />
+        {openAccount ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={() => { haptic(); openAccount(); }} hitSlop={8}
+            style={({ pressed }) => [styles.acct, GLASS, EASE, pressedStyle(pressed, 0.94)]}>
+            <Text style={styles.acctText}>Account</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+  const body = (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView ref={scroll} nativeID="tsn-scroll" style={WEB && styles.scrollWeb} contentContainerStyle={[styles.wrap, WEB && styles.wrapWeb, desktop && styles.wrapDesktop, { maxWidth: wide ? 1100 : 640 }]}
+        keyboardShouldPersistTaps="handled" scrollEventThrottle={32}
+        onScroll={(e) => { const y = e.nativeEvent.contentOffset.y > 6; if (y !== scrolled) setScrolled(y); }}>
+        {!WEB ? null : <InstallBanner />}
+        {children}
+        {openAccount ? (
+          <View style={{ gap: 6, marginTop: 12 }}>
+            <Text style={styles.foot}>🔒 Encrypted connection. Your data is processed under POPIA and only shown to the companies on your loads.</Text>
+            <LegalLinks />
+          </View>
+        ) : null}
+        {BRAND.logo ? <Text style={styles.powered}>Powered by TSN Kunye Fleet</Text> : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+  if (WEB) {
+    // Website: the header floats over the page as frosted glass, like an iPhone app's top bar.
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <Glow />
+        {body}
+        <PullIndicator />
+        {header}
+        <StatusStrip />
+        {helpRole ? <HelpChat role={helpRole} desktop={desktop} /> : null}
+      </View>
+    );
+  }
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
       <Glow />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.wrap, { maxWidth: wide ? 1100 : 640 }]} keyboardShouldPersistTaps="handled">
-          <View style={styles.top}>
-            <BrandLogo />
-            {openAccount ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={8}
-                style={({ pressed }) => [styles.acct, GLASS, pressed && { opacity: 0.7 }]}>
-                <Text style={styles.acctText}>Account</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          {children}
-          {openAccount ? (
-            <View style={{ gap: 6, marginTop: 12 }}>
-              <Text style={styles.foot}>🔒 Encrypted connection. Your data is processed under POPIA and only shown to the companies on your loads.</Text>
-              <LegalLinks />
-            </View>
-          ) : null}
-          {BRAND.logo ? <Text style={styles.powered}>Powered by TSN Kunye Fleet</Text> : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      {header}
+      {body}
       {helpRole ? <HelpChat role={helpRole} /> : null}
     </SafeAreaView>
   );
 }
 
+// Home-screen app on iPhone: the clock and battery are drawn in white over the top of the page,
+// so a strip in the company colour sits behind them (zero high everywhere else).
+function StatusStrip() {
+  return <View pointerEvents="none" style={styles.statusStrip} />;
+}
+
+// Pull down at the top of a page to reload it (website only; the phone app has its own).
+// Moves the page and the spinner directly, so the drag stays smooth on slower phones.
+const PULL_AT = 72;
+function usePull(scroll) {
+  useEffect(() => {
+    if (!WEB) return undefined;
+    const el = scroll.current?.getScrollableNode?.() ?? document.getElementById('tsn-scroll');
+    if (!el) return undefined;
+    setScroller(el);
+    const content = () => el.firstElementChild;
+    const spot = () => document.getElementById('tsn-pull');
+    let startY = null, dist = 0, armed = false, busy = false;
+    const paint = (d, spin) => {
+      const c = content(), s = spot();
+      if (c) { c.style.transition = d ? 'none' : 'transform 280ms cubic-bezier(.2,.8,.2,1)'; c.style.transform = d ? `translateY(${d}px)` : ''; }
+      if (s) {
+        s.style.transition = d ? 'none' : 'opacity 200ms, transform 280ms cubic-bezier(.2,.8,.2,1)';
+        s.style.opacity = d ? String(Math.min(1, d / PULL_AT)) : '0';
+        s.style.transform = `translateY(${Math.max(0, d - 44)}px) rotate(${spin ? 0 : d * 4}deg)`;
+        s.dataset.spin = spin ? '1' : '';
+      }
+    };
+    const start = (e) => {
+      startY = null;
+      if (busy || el.scrollTop > 0 || e.touches.length !== 1 || !pullRefresh()) return;
+      if (e.target.closest?.('.leaflet-container, textarea, [data-nopull]')) return;
+      startY = e.touches[0].clientY; dist = 0; armed = false;
+    };
+    const move = (e) => {
+      if (startY == null) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy <= 0 || el.scrollTop > 0) { if (dist) { dist = 0; paint(0); } return; }
+      if (e.cancelable) e.preventDefault();
+      dist = Math.min(130, dy * 0.45);
+      paint(dist);
+      if (dist >= PULL_AT && !armed) { armed = true; haptic(); } else if (dist < PULL_AT) armed = false;
+    };
+    const end = async () => {
+      if (startY == null) return;
+      startY = null;
+      if (dist >= PULL_AT) {
+        const fn = pullRefresh();
+        busy = true; paint(PULL_AT - 8, true);
+        try { await Promise.race([Promise.resolve(fn?.()), new Promise((r) => setTimeout(r, 10000))]); } catch { /* the screen shows its own errors */ }
+        busy = false;
+      }
+      dist = 0; paint(0);
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
+    };
+  }, [scroll]);
+}
+
+function PullIndicator() {
+  return (
+    <View pointerEvents="none" style={styles.pullWrap}>
+      <View nativeID="tsn-pull" style={[styles.pull, GLASS, SHADOW, { opacity: 0 }]}>
+        <View style={styles.pullRing} />
+      </View>
+    </View>
+  );
+}
+
+// "Add to Home Screen" tip for phones using the website in the browser. Hidden for 7 days when closed.
+const INSTALL_KEY = 'tsn-install-hidden';
+function InstallBanner() {
+  const [how, setHow] = useState(null);
+  const [steps, setSteps] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      let hidden = 0;
+      try { hidden = Number(window.localStorage.getItem(INSTALL_KEY) || 0); } catch { /* private mode */ }
+      if (Date.now() - hidden > 7 * 864e5) setHow(installState());
+    };
+    const t = setTimeout(check, 1500);
+    window.addEventListener('beforeinstallprompt', check);
+    return () => { clearTimeout(t); window.removeEventListener('beforeinstallprompt', check); };
+  }, []);
+  if (!how) return null;
+  const close = () => { try { window.localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* private mode */ } setHow(null); };
+  return (
+    <View style={[styles.install, CARD_GLASS, SHADOW]} accessibilityRole="summary">
+      <Image source={{ uri: '/icon-192.png' }} style={styles.installIcon} accessibilityIgnoresInvertColors />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.installTitle}>Get the TSN Fleet app</Text>
+        {how === 'ios' && steps
+          ? <Text style={styles.installText}>Tap the Share button <Text style={{ fontWeight: '700' }}>⬆︎</Text> in Safari, then <Text style={{ fontWeight: '700' }}>Add to Home Screen</Text>. Open TSN Fleet from your home screen.</Text>
+          : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+          {how === 'android'
+            ? <Pressable accessibilityRole="button" hitSlop={8} onPress={async () => { haptic(); if (await promptInstall()) setHow(null); }}><Text style={styles.link}>Install</Text></Pressable>
+            : !steps ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { haptic(); setSteps(true); }}><Text style={styles.link}>Show me how</Text></Pressable> : null}
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={close}><Text style={[styles.link, { color: C.mut }]}>Not now</Text></Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// Full-screen start-up screen while the app checks who is signed in. Matches the splash in index.html.
+function Boot({ text }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 22 }} accessibilityLabel={text} accessibilityRole="progressbar">
+      <Glow />
+      {WEB ? <StatusStrip /> : null}
+      <BrandLogo big />
+      <ActivityIndicator color={C.mut} />
+    </View>
+  );
+}
+
 // The company's own logo when it has set one, otherwise the TSN Kunye logo.
-function BrandLogo() {
+function BrandLogo({ big }) {
   const [failed, setFailed] = useState(false);
   const url = !failed && logoUrl(BRAND.logo);
   if (url) {
-    return <Image source={{ uri: url }} onError={() => setFailed(true)} style={styles.brandLogo} resizeMode="contain"
+    return <Image source={{ uri: url }} onError={() => setFailed(true)} style={big ? styles.brandLogoBig : styles.brandLogo} resizeMode="contain"
       accessibilityLabel={BRAND.name ? `${BRAND.name} logo` : 'Company logo'} />;
   }
-  return <Image source={require('./assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />;
+  return <Image source={require('./assets/logo.png')} style={big ? styles.logoBig : styles.logo} resizeMode="contain" accessibilityLabel="TSN Kunye, Bridging the gap" />;
 }
 
 // Soft red light behind the content, like the hero on tsnkunye.co.za.
@@ -591,9 +746,27 @@ function Consent({ uid, role, again, onDone }) {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, gap: 16, paddingBottom: 96, width: '100%', alignSelf: 'center' },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 4 },
-  logo: { width: 170, height: 30 },
-  brandLogo: { width: 180, height: 44 },
+  wrapDesktop: { paddingHorizontal: 32, gap: 20, paddingBottom: 64 },
+  wrapWeb: { paddingTop: 'calc(env(safe-area-inset-top) + 76px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 176px)' },
+  scrollWeb: { overscrollBehavior: 'contain' },
+  header: { paddingHorizontal: 20, paddingVertical: 8, zIndex: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },
+  headerWeb: { position: 'fixed', top: 0, left: 0, right: 0, paddingTop: 'calc(env(safe-area-inset-top) + 8px)',
+    transitionProperty: 'background-color, border-color, backdrop-filter', transitionDuration: '200ms' },
+  headerScrolled: { ...GLASS, borderColor: C.line },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, width: '100%', alignSelf: 'center' },
+  logo: { width: 150, height: 27 },
+  logoBig: { width: 200, height: 36 },
+  brandLogo: { width: 160, height: 40 },
+  brandLogoBig: { width: 220, height: 64 },
+  statusStrip: { position: 'fixed', top: 0, left: 0, right: 0, height: 'env(safe-area-inset-top)', backgroundColor: C.redDark, zIndex: 40 },
+  pullWrap: { position: 'fixed', top: 'calc(env(safe-area-inset-top) + 64px)', left: 0, right: 0, alignItems: 'center', zIndex: 11 },
+  pull: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.rim },
+  pullRing: { width: 20, height: 20, borderRadius: 10, borderWidth: 2.5, borderColor: alpha(C.red, 0.25), borderTopColor: C.red },
+  install: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: C.rim, alignItems: 'flex-start',
+    ...(Platform.OS === 'web' ? { animationKeyframes: 'tsn-rise', animationDuration: '420ms', animationTimingFunction: 'cubic-bezier(.2,.8,.2,1)' } : {}) },
+  installIcon: { width: 48, height: 48, borderRadius: 12 },
+  installTitle: { color: C.ink, fontSize: 16, fontWeight: '700', fontFamily: FONT },
+  installText: { color: C.mut, fontSize: 14, lineHeight: 19, fontFamily: FONT },
   powered: { color: C.mut, fontSize: 12, textAlign: 'center', marginTop: 8, fontFamily: FONT },
   li: { fontSize: 17, color: C.ink, fontFamily: FONT },
   list: { ...CARD_GLASS, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.rim, ...SHADOW },

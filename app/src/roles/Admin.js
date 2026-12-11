@@ -16,14 +16,15 @@ const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 
 export default function Admin({ profile, Shell }) {
   const [tab, setTab] = useState('ops');
   const waiting = usePendingSignups();
+  const [detail, setDetail] = useState(false);
   return (
     <Shell wide>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {detail && tab === 'ops' ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
-      </View>
+      </View>}
       <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
-      {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} />}
+      {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} onDetail={setDetail} />}
       {tab === 'signups' && <Signups />}
       {tab === 'subs' && <Subscribers />}
       {tab === 'users' && <Users />}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { supabase, metres } from '../lib';
 import { alertUser } from '../permissions';
+import { go as nav, useBack, usePullRefresh } from '../native';
+import { SkeletonList } from '../ui';
 import Home from '../screens/Home';
 import Check from '../screens/Check';
 import Job from '../screens/Job';
@@ -16,6 +18,7 @@ export default function Driver({ uid, profile, Shell }) {
   const [loads, setLoads] = useState([]);
   const [screen, setScreen] = useState('home');
   const [pos, setPos] = useState(null);
+  const [loaded, setLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -27,7 +30,12 @@ export default function Driver({ uid, profile, Shell }) {
     setShift(sh?.[0] ?? null);
     setLoads(ld ?? []);
     setCheckedToday(!!ck?.length && ck[0].items?.brakes !== 'fault');
+    setLoaded(true);
   }, [uid]);
+  usePullRefresh(refresh);
+  // Screens slide in and out like an app; the phone's back button returns to the start screen.
+  const goTo = useCallback((s) => nav(() => setScreen(s), s === 'home' ? 'back' : 'forward'), []);
+  useBack(screen !== 'home', () => setScreen('home'));
 
   useEffect(() => {
     refresh();
@@ -65,10 +73,10 @@ export default function Driver({ uid, profile, Shell }) {
     return () => watcher?.remove();
   }, [shift, uid, refresh]);
 
-  const props = { uid, profile, shift, job: loads[0], loads, pos, refresh, go: setScreen, checkedToday };
+  const props = { uid, profile, shift, job: loads[0], loads, pos, refresh, go: goTo, checkedToday };
   return (
     <Shell>
-      {screen === 'home' && <Home {...props} />}
+      {screen === 'home' && (loaded ? <Home {...props} /> : <SkeletonList rows={2} />)}
       {screen === 'check' && <Check {...props} />}
       {screen === 'job' && <Job {...props} />}
       {screen === 'issue' && <Issue {...props} />}

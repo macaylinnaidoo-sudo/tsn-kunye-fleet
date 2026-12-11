@@ -65,7 +65,7 @@ EMAILS = {
       '<li style="margin-bottom:6px;">The link opens TSN Kunye Fleet. Check your company details and press <strong>Register company</strong>.</li>'
       '<li style="margin-bottom:6px;">We check every new company before it goes live and may phone you to confirm your details.</li>'
       '<li>Once approved, you can add trucks, drivers and customers, and book loads. Transporters get 3 months free with everything switched on.</li></ol>',
-    note='This link works once and expires after a short time. If you did not register, you can ignore this email and no account will be set up.'),
+    note='This link works once and expires in 1 hour. If you did not register, you can ignore this email and no account will be set up.'),
   'reset-password': dict(
     subject='Reset your TSN Kunye Fleet password',
     preheader='Use this link to choose a new password. It expires in 1 hour.',
@@ -97,7 +97,7 @@ EMAILS = {
     intro=p('Hi there,') + p('You have been invited to TSN Kunye Fleet, the app for booking, tracking and proving delivery of loads. Tap the button to accept and set your password.'),
     button='Accept invitation', url='{{ .ConfirmationURL }}',
     after='',
-    note='This invitation expires after a short time. If you were not expecting it, you can ignore this email.'),
+    note='This invitation expires in 1 hour. If you were not expecting it, you can ignore this email.'),
   'reauthentication': dict(
     subject='Your TSN Kunye Fleet security code',
     preheader='Your one-time security code.',

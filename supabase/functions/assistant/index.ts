@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
     const { data: { user } } = await userDb.auth.getUser();
     if (!user) return json({ error: 'Sign in first' }, 401);
 
-    const { data: profile } = await userDb.from('profiles').select('full_name, role, companies(name)').eq('id', user.id).maybeSingle();
+    const { data: profile } = await userDb.from('profiles').select('full_name, role, companies!profiles_company_id_fkey(name)').eq('id', user.id).maybeSingle();
     if (!profile) return json({ error: 'No profile' }, 403);
     const { data: allowed } = await userDb.rpc('ai_take', { p_kind: 'chat' });
     if (!allowed) return json({ error: 'You have reached today\'s limit for the help chat. Try again tomorrow, or ask your TSN Kunye contact.' }, 429);

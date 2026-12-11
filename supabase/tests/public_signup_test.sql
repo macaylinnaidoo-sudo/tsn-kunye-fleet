@@ -32,6 +32,7 @@ update profiles set role='driver', company_id='10000000-0000-0000-0000-000000000
 insert into loads (id, transporter_id, client_id, pickup_name, pickup_lat, pickup_lng, drop_name, drop_lat, drop_lng)
  values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','A',-26.1,28.0,'B',-26.2,28.1);
 
+select public.t_true('only one link between profiles and companies (API embeds stay unambiguous)', $$select count(*) = 1 from pg_constraint where contype='f' and ((conrelid='public.companies'::regclass and confrelid='public.profiles'::regclass) or (conrelid='public.profiles'::regclass and confrelid='public.companies'::regclass))$$);
 -- new login defaults
 select public.t_true('new login has role pending', $$select role = 'pending' from profiles where id='00000000-0000-0000-0000-0000000000f1'$$);
 

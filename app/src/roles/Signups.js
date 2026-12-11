@@ -24,11 +24,14 @@ export default function Signups() {
 
   const refresh = useCallback(async () => {
     const [{ data: c }, { data: s }] = await Promise.all([
-      supabase.from('companies').select('*, registrant:profiles!companies_registered_by_fkey(full_name)')
-        .eq('self_registered', true).order('created_at', { ascending: false }).limit(100),
+      supabase.from('companies').select('*').eq('self_registered', true).order('created_at', { ascending: false }).limit(100),
       supabase.from('platform_settings').select('*').maybeSingle()
     ]);
-    setRows(c ?? []); setCfg(s ?? null);
+    // Names of the people who registered (no database link, so the API never sees two ways to join).
+    const ids = [...new Set((c ?? []).map((x) => x.registered_by).filter(Boolean))];
+    const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] };
+    const name = Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]));
+    setRows((c ?? []).map((x) => ({ ...x, registrant: { full_name: name[x.registered_by] } }))); setCfg(s ?? null);
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 

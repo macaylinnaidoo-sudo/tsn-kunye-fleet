@@ -1,0 +1,6 @@
+confirm-signup: Confirm your email to finish registering on TSN Kunye Fleet
+reset-password: Reset your TSN Kunye Fleet password
+magic-link: Your TSN Kunye Fleet sign-in link
+change-email: Confirm your new email address for TSN Kunye Fleet
+invite: You're invited to TSN Kunye Fleet
+reauthentication: Your TSN Kunye Fleet security code

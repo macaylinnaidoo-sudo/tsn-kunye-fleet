@@ -58,7 +58,7 @@ function Users() {
 
   const refresh = useCallback(async () => {
     const [{ data: p }, { data: c }] = await Promise.all([
-      supabase.from('profiles').select('*, companies(name)').order('role').order('full_name'),
+      supabase.from('profiles').select('*, companies!profiles_company_id_fkey(name)').order('role').order('full_name'),
       supabase.from('companies').select('*').order('name')
     ]);
     setPeople(p ?? []); setCompanies(c ?? []);

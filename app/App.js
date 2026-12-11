@@ -13,7 +13,7 @@ import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
-import { Register, FinishRegistration, AwaitingApproval } from './src/components/Signup';
+import { Register, FinishRegistration, AwaitingApproval, CustomerOnboarding } from './src/components/Signup';
 import { LegalPage, legalPath } from './src/components/Legal';
 
 const LEGAL = legalPath();
@@ -63,6 +63,7 @@ export default function App() {
   if (resetting) return <Shell><NewPassword onDone={() => setResetting(false)} /></Shell>;
   if (!profile) return <Boot text="Loading your account" />;
   // A new login from the register form: create the company once the email is confirmed.
+  if (profile.role === 'pending' && session.user.user_metadata?.invite?.customer_id) return <Shell><CustomerOnboarding user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => go(() => setAccount(false), 'back')} /></Shell>;
   if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {

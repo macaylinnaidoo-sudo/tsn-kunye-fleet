@@ -12,16 +12,16 @@
 </td></tr>
 <tr><td style="padding:34px 32px 8px 32px;color:#1c1c1e;">
 <h1 style="margin:0 0 16px 0;font-size:24px;line-height:30px;font-weight:800;color:#1c1c1e;">You&#x27;re invited to TSN Kunye Fleet</h1>
-<p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;">Hi there,</p><p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;">You have been invited to TSN Kunye Fleet, the app for booking, tracking and proving delivery of loads. Tap the button to accept and set your password.</p>
+{{ if .Data.invite }}<p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;">Hi {{ if .Data.full_name }}{{ .Data.full_name }}{{ else }}there{{ end }},</p><p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;"><strong>{{ .Data.invite.transporter_name }}</strong> moves loads for <strong>{{ .Data.invite.customer_name }}</strong> and uses TSN Kunye Fleet to book, track and prove delivery. They have invited you to a free client account, so you can follow your loads live, see proof of delivery and book trucks.</p>{{ else }}<p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;">Hi there,</p><p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;">You have been invited to TSN Kunye Fleet, the app for booking, tracking and proving delivery of loads. Tap the button to accept and set your password.</p>{{ end }}
 </td></tr>
 <tr><td style="padding:12px 32px 8px 32px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#d40000;">
-<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 30px;font-size:17px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Accept invitation</a>
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 30px;font-size:17px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Accept and fill in your details</a>
 </td></tr></table></td></tr>
 <tr><td style="padding:16px 32px 8px 32px;color:#1c1c1e;font-size:16px;line-height:24px;">
-
+{{ if .Data.invite }}<p style="margin:0 0 14px 0;font-size:16px;line-height:24px;color:#1c1c1e;"><strong>What happens next</strong></p><ol style="margin:0 0 16px 20px;padding:0;font-size:16px;line-height:24px;color:#1c1c1e;"><li style="margin-bottom:6px;">Check your company details, add your VAT number and address if you like, and choose a password.</li><li style="margin-bottom:6px;">Your loads with {{ .Data.invite.transporter_name }} appear in your account straight away.</li><li>Client accounts are free. You can delete yours at any time under Account.</li></ol>{{ end }}
 <p style="margin:16px 0 0 0;font-size:13px;line-height:20px;color:#6e6e73;">Button not working? Copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#d40000;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
-<p style="margin:16px 0 0 0;font-size:14px;line-height:21px;color:#6e6e73;">This invitation expires in 1 hour. If you were not expecting it, you can ignore this email.</p>
+<p style="margin:16px 0 0 0;font-size:14px;line-height:21px;color:#6e6e73;">This invitation link works once and expires in 1 hour. If it has expired, ask the person who invited you to send it again. If you were not expecting it, you can ignore this email.</p>
 </td></tr>
 <tr><td style="padding:24px 32px 30px 32px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:1px solid #e5e5ea;padding-top:18px;font-size:12px;line-height:19px;color:#6e6e73;">

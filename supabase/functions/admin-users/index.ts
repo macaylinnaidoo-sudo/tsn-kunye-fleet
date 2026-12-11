@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
 
     // A transporter's control room may add drivers to its own company and reset its own drivers' passwords.
     if (me?.role === 'dispatcher' && me.company_id) {
+      const { data: co } = await db.from('companies').select('status').eq('id', me.company_id).single();
+      if (co?.status !== 'active') return json({ error: 'Your account is waiting for approval by TSN Kunye. You can add drivers once it is approved.' }, 403);
       if (body.action === 'create') {
         body.role = 'driver';
         body.company_id = me.company_id;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { supabase, C } from '../lib';
+import { supabase, C, STORE_APP } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
 
 export const rand = (n) => 'R' + Number(n ?? 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,6 +32,13 @@ export function useBilling(companyId) {
 export function BillingBanner({ b, onOpen }) {
   if (!b) return null;
   let text = null, tone = 'warn';
+  if (STORE_APP) {
+    // Store rules: no prices, upgrade prompts or payment instructions in the phone app.
+    if (b.status === 'warning') text = "There is a billing matter on your company's account. Your account owner can sort it out with TSN Kunye.";
+    else if (b.status === 'restricted') { tone = 'bad'; text = "New loads are paused on your company's account. Your account owner can sort it out with TSN Kunye."; }
+    if (!text) return null;
+    return <Text accessibilityRole="alert" style={{ padding: 14, borderRadius: 16, overflow: 'hidden', backgroundColor: tone === 'bad' ? C.badb : C.warnb, color: tone === 'bad' ? C.bad : C.warn, fontSize: 15, fontWeight: '600' }}>{text}</Text>;
+  }
   if (b.status === 'warning') text = `Invoice overdue: ${rand(b.amount_overdue)}. Pay by EFT with reference ${b.account_ref}. New loads pause on ${date(b.restrict_on)}.`;
   else if (b.status === 'restricted') { tone = 'bad'; text = `New loads are paused: ${rand(b.amount_overdue)} is overdue. Pay with reference ${b.account_ref}. Account suspends on ${date(b.suspend_on)}.`; }
   else if (b.plan === 'trial' && b.trial_day >= (b.trial_notice_days?.[0] ?? 60)) {
@@ -99,7 +106,7 @@ export function InvoiceList({ companyId, admin, onChanged }) {
             </View>
             <L>{rand(i.total)} incl. VAT{i.status === 'open' && i.amount_due !== i.total ? ` · ${rand(i.amount_due)} still due` : ''} · {i.truck_count} trucks · due {date(i.due_date)}</L>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              {i.online_url ? <Btn title="View invoice" kind="secondary" onPress={() => Linking.openURL(i.online_url)} /> : null}
+              {i.online_url && !STORE_APP ? <Btn title="View invoice" kind="secondary" onPress={() => Linking.openURL(i.online_url)} /> : null}
               {admin && i.status === 'open' && !i.xero_invoice_id && paying !== i.id && <Btn title="Record EFT received" kind="secondary" onPress={() => { setPaying(i.id); setAmount(String(i.amount_due)); }} />}
               {admin && i.status === 'open' && i.xero_invoice_id ? <L>Reconcile the EFT in Xero; it shows here within the hour.</L> : null}
             </View>
@@ -157,6 +164,7 @@ export default function Billing({ b, setB, onBack }) {
   const [choosing, setChoosing] = useState(false);
   const [err, setErr] = useState('');
   if (!b) return <L>Loading billing…</L>;
+  if (STORE_APP) return <StoreBilling b={b} onBack={onBack} />;
   const [st, tone] = STATUS_TEXT[b.status] ?? [b.status, 'mut'];
   const done = (nb) => { setB(nb); setChoosing(false); };
 
@@ -202,6 +210,30 @@ export default function Billing({ b, setB, onBack }) {
       <Card style={{ gap: 6 }}>
         <L>Invoices</L>
         <InvoiceList companyId={b.company_id} />
+      </Card>
+    </View>
+  );
+}
+
+// Phone app version of Billing (App Store 3.1.1/3.1.3, Google Play Payments): shows the plan and status only.
+// Choosing a plan, prices, invoices and how to pay stay on the website, which the app does not link to.
+function StoreBilling({ b, onBack }) {
+  const [st, tone] = STATUS_TEXT[b.status] ?? [b.status, 'mut'];
+  const locked = b.status === 'suspended' || b.status === 'cancelled';
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <H style={{ flex: 1 }}>Account</H>
+        {onBack && !locked ? <Btn title="Back" kind="ghost" onPress={onBack} /> : null}
+      </View>
+      <Card style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: C.ink }}>{PLAN_TEXT[b.plan] ?? b.plan}</Text>
+          <Pill text={st} tone={tone} />
+        </View>
+        {locked
+          ? <L>{`Your company's account is ${b.status}. Drivers can finish trips already under way, and your data is safe. Your account owner can sort it out with TSN Kunye.`}</L>
+          : <L>Your company's plan is set up between your account owner and TSN Kunye.</L>}
       </Card>
     </View>
   );

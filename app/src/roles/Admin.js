@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, toE164, isValidPhone } from '../lib';
-import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow, Pills } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
 import RateCards from '../components/RateCards';
@@ -9,19 +9,22 @@ import BrandEditor from '../components/BrandEditor';
 import Fleet from '../components/Fleet';
 import FuelPrices from '../components/FuelPrices';
 import Subscribers from './Subscribers';
+import Signups, { usePendingSignups } from './Signups';
 
 const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 'Client'], ['admin', 'Admin']];
 
 export default function Admin({ profile, Shell }) {
   const [tab, setTab] = useState('ops');
+  const waiting = usePendingSignups();
   return (
     <Shell wide>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
         <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>
-      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} />}
+      {tab === 'signups' && <Signups />}
       {tab === 'subs' && <Subscribers />}
       {tab === 'users' && <Users />}
       {tab === 'companies' && <Companies profile={profile} />}
@@ -31,16 +34,7 @@ export default function Admin({ profile, Shell }) {
 }
 
 function Choice({ items, value, onChange }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {items.map(([k, label]) => (
-        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.fill }}>
-          <Text style={{ fontWeight: '700', color: value === k ? C.redInk : C.ink }}>{label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <Pills items={items} value={value} onChange={onChange} />;
 }
 
 function Users() {
@@ -55,7 +49,7 @@ function Users() {
 
   const refresh = useCallback(async () => {
     const [{ data: p }, { data: c }] = await Promise.all([
-      supabase.from('profiles').select('*, companies(name)').order('role').order('full_name'),
+      supabase.from('profiles').select('*, companies!profiles_company_id_fkey(name)').order('role').order('full_name'),
       supabase.from('companies').select('*').order('name')
     ]);
     setPeople(p ?? []); setCompanies(c ?? []);

@@ -21,6 +21,8 @@ The app runs on the website fleet.tsnkunye.co.za and on iPhone as a home-screen 
 There are four profiles. On the sign-in page you first pick your profile: Driver, Control room, Client or Admin.
 
 ## Signing in and your account
+- New companies register with "New here? Register your company" on the sign-in page (transporter or client), confirm their email from the link we send, then press Register company. TSN Kunye checks every new company, usually within one working day; until then they cannot add trucks or book loads. Transporters get 3 months free from approval. Drivers do not register: their control room adds them under Fleet.
+- Loads for your own customers (not on the app): after delivery, open the load, check the POD and press "Mark delivery complete".
 - Control room, client and admin sign in with email and password. Drivers sign in with their cell number and password.
 - "Show" next to a password box reveals what you typed. A Caps Lock warning shows if it is on.
 - Forgot password (email logins): tap "Forgot password?" on the sign-in page, enter your email, and open the reset link in the email. The link works once and expires; ask for a new one if it says expired.
@@ -37,7 +39,7 @@ There are four profiles. On the sign-in page you first pick your profile: Driver
 
 ## Control room (dispatcher at a transporter)
 - Top tiles: loads booked today, trucks on the road, PODs awaiting the client, alerts.
-- Tabs: Loads (open loads; tap one to see details, timeline and POD, and to assign a driver and truck, then "Update assignment"; "Cancel load" before pickup), Map (live driver positions; "Open map" for one driver), Alerts (driver issue reports and vehicle check faults with photos; "Open location", "Mark resolved"; plus the daily vehicle checks list), New load (book a load for a client: pick the client, find pickup and drop-off addresses, goods, weight, PO number, pickup time, notes for the driver).
+- Tabs: Loads (open loads; tap one to see details, timeline and POD, and to assign a driver and truck, then "Update assignment"; "Cancel load" before pickup), Map (live driver positions; "Open map" for one driver), Alerts (driver issue reports and vehicle check faults with photos; "Open location", "Mark resolved"; plus the daily vehicle checks list), Customers (your own customers who are not on the app: add, edit, archive), New load (book a load for a platform client you already work with, or for one of your own customers, or add a new customer there: pick the customer, find pickup and drop-off addresses, goods, weight, PO number, pickup time, notes for the driver).
 - New trucks, drivers and logins are added by the TSN Kunye admin for now.
 
 ## Client
@@ -82,8 +84,10 @@ Deno.serve(async (req) => {
     const { data: { user } } = await userDb.auth.getUser();
     if (!user) return json({ error: 'Sign in first' }, 401);
 
-    const { data: profile } = await userDb.from('profiles').select('full_name, role, companies(name)').eq('id', user.id).maybeSingle();
+    const { data: profile } = await userDb.from('profiles').select('full_name, role, companies!profiles_company_id_fkey(name)').eq('id', user.id).maybeSingle();
     if (!profile) return json({ error: 'No profile' }, 403);
+    const { data: allowed } = await userDb.rpc('ai_take', { p_kind: 'chat' });
+    if (!allowed) return json({ error: 'You have reached today\'s limit for the help chat. Try again tomorrow, or ask your TSN Kunye contact.' }, 429);
 
     const body = await req.json().catch(() => ({}));
     const raw: unknown[] = Array.isArray(body?.messages) ? body.messages.slice(-MAX_TURNS) : [];

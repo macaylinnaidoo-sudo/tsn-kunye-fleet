@@ -35,6 +35,13 @@ Deno.serve(async (req) => {
     if (!visible) return json({ error: 'POD not found' }, 404);
 
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+    // Daily cap per company (platform_settings), so a misused account cannot run up AI costs.
+    const { data: allowed } = await userDb.rpc('ai_take', { p_kind: 'pod' });
+    if (!allowed) {
+      await db.from('pods').update({ ai_status: 'error', ai_check: { summary: 'AI check skipped: daily limit reached. Check the POD by eye.' } }).eq('id', pod_id).eq('ai_status', 'pending');
+      return json({ error: 'Daily AI check limit reached' }, 429);
+    }
     const { data: pod, error } = await db.from('pods').select('*, loads(*)').eq('id', pod_id).single();
     if (error || !pod) return json({ error: 'POD not found' }, 404);
 

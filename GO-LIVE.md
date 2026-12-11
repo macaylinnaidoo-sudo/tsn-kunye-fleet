@@ -42,7 +42,7 @@ npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 ```
 cd app
 npm install
-SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=pick-a-strong-one ADMIN_EMAIL=tristan@tsnkunye.co.za node scripts/seed.mjs
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=pick-a-strong-one ADMIN_EMAIL=you@yourcompany.co.za node scripts/seed.mjs
 ```
 
 This creates your master admin login, a pilot transporter and client, two trucks, one test login per profile type and one demo load:

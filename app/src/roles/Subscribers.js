@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { supabase, C } from '../lib';
-import { Btn, Card, ErrorText, Field, L, Pill, Stat } from '../ui';
+import { Btn, Card, ErrorText, Field, L, Pill, Stat, Pills } from '../ui';
 import { InvoiceList, PLAN_TEXT, QuoteLines, STATUS_TEXT, rand, useBilling } from '../components/Billing';
 
 // TSN admin CRM for transporters on the platform: plans, invoices, payments, blocking, notes.
@@ -23,16 +23,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-ZA', { day: 'numer
 const FILTERS = [['all', 'All'], ['overdue', 'Overdue'], ['trial', 'Trial'], ['paid', 'Paid'], ['free', 'Free'], ['follow', 'Follow up']];
 
 function Chips({ items, value, onChange }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {items.map(([k, label]) => (
-        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.fill }}>
-          <Text style={{ fontWeight: '700', color: value === k ? C.redInk : C.ink }}>{label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <Pills items={items} value={value} onChange={onChange} />;
 }
 
 export default function Subscribers() {

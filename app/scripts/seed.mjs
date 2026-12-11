@@ -28,7 +28,8 @@ async function must(p) {
 const [transporter] = await must(db.from('companies').insert({ name: 'Pilot Transporter', kind: 'transporter' }).select());
 const [client] = await must(db.from('companies').insert({ name: 'Pilot Client', kind: 'client' }).select());
 
-const adminEmail = process.env.ADMIN_EMAIL || 'tristan@tsnkunye.co.za';
+const adminEmail = process.env.ADMIN_EMAIL;
+if (!adminEmail) { console.error('Set ADMIN_EMAIL to the admin login first.'); process.exit(1); }
 function toE164(raw) {
   let s = String(raw ?? '').replace(/[^\d+]/g, '');
   if (!s) return '';

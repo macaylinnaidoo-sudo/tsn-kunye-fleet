@@ -19,6 +19,19 @@ if (WEB && hash.get('error')) window.history.replaceState(null, '', window.locat
 // Where reset-password emails send people back to.
 export const SITE_URL = WEB ? window.location.origin : 'https://fleet.tsnkunye.co.za';
 
+// App Store and Google Play: public pages the stores and the app link to (files in app/public).
+export const PUBLIC_SITE = 'https://fleet.tsnkunye.co.za';
+export const PRIVACY_URL = `${PUBLIC_SITE}/privacy.html`;
+export const SUPPORT_URL = `${PUBLIC_SITE}/support.html`;
+export const DELETE_URL = `${PUBLIC_SITE}/delete-account.html`;
+export const SUPPORT_EMAIL = 'privacy@tsnkunye.co.za';
+// When the privacy notice changes in a way people must agree to again (for example a new AI use),
+// move this date forward: everyone who agreed before it sees the consent screen once more.
+export const CONSENT_UPDATED = '2026-12-11T00:00:00Z';
+// Phone app from the App Store or Google Play. The stores only allow their own in-app payments for
+// digital subscriptions, so the phone app never sells plans or shows how to pay: that stays on the website.
+export const STORE_APP = Platform.OS !== 'web';
+
 export const supabase = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { supabase, C, timeOf } from '../lib';
+import { supabase, C, timeOf, STORE_APP } from '../lib';
 import { alertUser } from '../permissions';
 import { VoicePlayer } from '../components/VoiceNote';
 import { Btn, Card, H, L, Pill, Eyebrow, Stat } from '../ui';
@@ -171,7 +171,7 @@ export default function Control({ profile, Shell }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {b && !locked && !billing ? <Btn title="Billing" kind="secondary" onPress={() => setBilling(true)} /> : null}
+          {b && !locked && !billing ? <Btn title={STORE_APP ? 'Plan' : 'Billing'} kind="secondary" onPress={() => setBilling(true)} /> : null}
           <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
         </View>
       </View>

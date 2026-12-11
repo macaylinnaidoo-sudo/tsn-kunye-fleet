@@ -15,13 +15,13 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
   async function clockIn() {
     setBusy(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        notify('Location needed', 'Turn on location for this app so your control room can see your jobs without phoning you.');
-        return;
-      }
-      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      await supabase.from('shifts').insert({ driver_id: uid, truck_id: job?.truck_id ?? null, start_lat: p.coords.latitude, start_lng: p.coords.longitude });
+      // Location is asked for, never forced (App Store 5.1.1(iv)): without it the driver taps the arrival buttons
+      // on the job instead, and the control room does not see the truck on the map.
+      const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' }));
+      let p = null;
+      if (status === 'granted') p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+      else notify('Location is off', "You're clocked in. Your control room won't see you on the map, so tap the arrival buttons on each job yourself. You can turn location on under Account, Permissions.");
+      await supabase.from('shifts').insert({ driver_id: uid, truck_id: job?.truck_id ?? null, start_lat: p?.coords.latitude ?? null, start_lng: p?.coords.longitude ?? null });
       await refresh();
       if (!checkedToday) go('check');
     } finally { setBusy(false); }

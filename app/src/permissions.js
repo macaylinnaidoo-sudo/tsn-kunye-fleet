@@ -109,8 +109,8 @@ export function permsFor(role) {
   const list = [{ key: 'notifications', title: 'Notifications', why: notes[role] ?? notes.client, required: false }];
   if (role === 'driver') {
     list.unshift(
-      { key: 'location', title: 'Location', why: 'Shared with your control room only while you are clocked in, so jobs update without phone calls.', required: true },
-      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note.', required: true },
+      { key: 'location', title: 'Location', why: 'Shared with your control room only while you are clocked in and the app is open, so jobs update without phone calls. Without it you tap the arrival buttons yourself.', required: false },
+      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note. Without it you can pick photos you already took.', required: false },
       { key: 'microphone', title: 'Microphone', why: 'Voice notes to your control room when you report a problem, so you don\'t have to type while on the road.', required: false }
     );
   }

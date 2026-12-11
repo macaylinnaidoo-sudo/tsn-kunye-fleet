@@ -19,7 +19,8 @@ if (!url || !anon || !password) {
   console.error('Set SUPABASE_URL, SUPABASE_ANON_KEY and DEMO_PASSWORD first (TEST_OTP only once SMS codes are on).');
   process.exit(1);
 }
-const adminEmail = process.env.ADMIN_EMAIL || 'tristan@tsnkunye.co.za';
+const adminEmail = process.env.ADMIN_EMAIL;
+if (!adminEmail) { console.error('Set ADMIN_EMAIL to the admin login first.'); process.exit(1); }
 const adminPassword = process.env.ADMIN_PASSWORD || password;
 function toE164(raw) {
   let s = String(raw ?? '').replace(/[^\d+]/g, '');

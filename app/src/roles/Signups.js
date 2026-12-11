@@ -65,7 +65,7 @@ export default function Signups() {
           <L>{cfg.signup_needs_approval ? 'New companies wait for your approval before they can add trucks or book loads.' : 'New companies go live at once, without a check.'}</L>
           <Btn title={cfg.signup_needs_approval ? 'Let new companies in without a check' : 'Check every new company first'} kind="secondary"
             onPress={() => setting({ signup_needs_approval: !cfg.signup_needs_approval })} />
-          <L>{`Limits: ${cfg.max_signups_per_day} sign-ups a day · AI POD checks ${cfg.ai_pod_checks_per_day} and document checks ${cfg.ai_doc_checks_per_day} per company a day · help chat ${cfg.ai_chat_per_day} questions per person a day.`}</L>
+          <L>{`Daily limits: ${cfg.max_signups_per_day} sign-ups · ${cfg.ai_pod_checks_per_day} delivery note checks and ${cfg.ai_doc_checks_per_day} document checks per company · ${cfg.ai_chat_per_day} Help questions per person.`}</L>
         </Card>
       )}
       <ErrorText text={err} />

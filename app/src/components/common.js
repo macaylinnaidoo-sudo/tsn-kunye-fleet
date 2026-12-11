@@ -8,7 +8,7 @@ import { go, haptic } from '../native';
 
 export const STATUS = {
   requested: ['Waiting for a driver', 'warn'], assigned: ['Driver assigned', 'mut'], at_pickup: ['At pickup', 'warn'],
-  in_transit: ['On the road', 'ok'], at_drop: ['At drop-off', 'warn'], delivered: ['Delivered, POD in', 'ok'],
+  in_transit: ['On the road', 'ok'], at_drop: ['At drop-off', 'warn'], delivered: ['Delivered, needs sign-off', 'ok'],
   approved: ['Approved', 'ok'], disputed: ['Disputed', 'bad'], cancelled: ['Cancelled', 'mut']
 };
 

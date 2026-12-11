@@ -58,7 +58,7 @@ function Place({ label, value, onChange }) {
       ))}
       {value && (
         <>
-          <Text style={{ color: C.ok, fontSize: 15, fontWeight: '600' }}>{value.pinned ? 'Pin set: ' : 'Set: '}{value.name}</Text>
+          <Text style={{ color: C.ok, fontSize: 15, fontWeight: '600' }}>{value.pinned ? 'Pin moved: ' : 'Address set: '}{value.name}</Text>
           <MapPicker value={value} onMove={moved} />
         </>
       )}
@@ -186,14 +186,14 @@ export default function LoadForm({ mode, profile, onDone }) {
     <View style={{ gap: 14 }}>
       <Card>
         <L>{mode === 'client' ? 'Transporter' : own ? 'Customer' : 'Client'}</L>
-        {own && companies.length > 0 && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Clients on TSN Fleet (they track the load and approve the POD)</Text>}
+        {own && companies.length > 0 && <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Clients on the app (they track the load and approve delivery)</Text>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {companies.map((c) => <Chip key={c.id} on={other === c.id} text={c.name} onPress={() => choose('client', c.id)} />)}
           {!companies.length && !own && <L>{mode === 'client' ? 'No transporters are taking bookings yet.' : 'No client companies yet. An admin adds them.'}</L>}
         </View>
         {own && (
           <>
-            <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Your own customers (not on the app: you close the load after delivery)</Text>
+            <Text style={{ fontSize: 14, color: C.mut, fontFamily: FONT }}>Your own customers (not on the app)</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {customers.map((c) => <Chip key={c.id} on={customer === c.id} text={c.name} onPress={() => choose('customer', c.id)} />)}
               <Chip on={!!newCust} text="+ New customer" onPress={() => { setOther(null); setCustomer(null); setNewCust({ name: '', contact_name: '', phone: '', email: '' }); }} />
@@ -203,7 +203,7 @@ export default function LoadForm({ mode, profile, onDone }) {
                 <Field label="Customer name" value={newCust.name} onChangeText={(v) => setNewCust((x) => ({ ...x, name: v }))} placeholder="Highveld Grain Co-op" />
                 <Field label="Contact person (optional)" value={newCust.contact_name} onChangeText={(v) => setNewCust((x) => ({ ...x, contact_name: v }))} />
                 <Field label="Phone (optional)" value={newCust.phone} onChangeText={(v) => setNewCust((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" />
-                <Field label="Email for invoices and PODs (optional)" value={newCust.email} onChangeText={(v) => setNewCust((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
+                <Field label="Email for invoices and delivery notes (optional)" value={newCust.email} onChangeText={(v) => setNewCust((x) => ({ ...x, email: v }))} autoCapitalize="none" keyboardType="email-address" />
               </View>
             )}
           </>

@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase, uploadPhoto, C } from '../lib';
 import { Btn, Card, ErrorText, H, L } from '../ui';
 
-const ITEMS = [
+export const ITEMS = [
   ['tyres', 'Tyres and wheel nuts'], ['lights', 'Lights and indicators'], ['brakes', 'Brakes and air pressure'],
   ['mirrors', 'Mirrors and windscreen'], ['leaks', 'No oil, fuel or air leaks'], ['straps', 'Load straps and chains'],
   ['ext', 'Fire extinguisher and triangles'], ['docs', 'Licence disc, operator card, PrDP']

@@ -40,7 +40,6 @@ export default function Client({ profile, Shell }) {
     <Shell wide>
       {open ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="CLIENT" /><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
-        <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
       </View>}
       {open ? (
         <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
@@ -51,7 +50,7 @@ export default function Client({ profile, Shell }) {
             <View style={{ gap: 10 }}>
               {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}
               {loads === null ? <SkeletonList /> : <Grid>{list.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}</Grid>}
-              {loads !== null && !list.length && <L>No loads yet. Book your first truck.</L>}
+              {loads !== null && !list.length && <><L>No loads yet. Book your first truck and you can follow it here.</L><Btn title="Book a truck" onPress={() => setTab('book')} /></>}
             </View>
           )}
           {tab === 'book' && <LoadForm mode="client" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}

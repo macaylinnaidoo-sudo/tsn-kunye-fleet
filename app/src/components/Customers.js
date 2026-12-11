@@ -4,7 +4,7 @@ import { supabase, C, FONT } from '../lib';
 import { Btn, Card, ErrorText, Field, L } from '../ui';
 
 const EMPTY = { name: '', contact_name: '', phone: '', email: '', vat_no: '', address: '', notes: '' };
-const FIELDS = [['name', 'Customer name'], ['contact_name', 'Contact person'], ['phone', 'Phone'], ['email', 'Email for invoices and PODs'],
+const FIELDS = [['name', 'Customer name'], ['contact_name', 'Contact person'], ['phone', 'Phone'], ['email', 'Email for invoices and delivery notes'],
   ['vat_no', 'VAT number'], ['address', 'Billing address'], ['notes', 'Notes (only your team sees these)']];
 
 // The control room's own customers: businesses it moves loads for that are not on the app.
@@ -58,7 +58,7 @@ export default function Customers({ company }) {
   const old = rows.filter((r) => r.archived);
   return (
     <View style={{ gap: 10 }}>
-      <L>Your own customers are businesses you move loads for that don't use the app. Book their loads under New load. Only your team sees them, and you close each load yourself after checking the POD.</L>
+      <L>Businesses you deliver for that don't use the app. Only your team sees them. Book their loads under New load, then mark each one complete after delivery.</L>
       <Btn title="Add a customer" onPress={() => setEdit({ ...EMPTY })} />
       {live.map((r) => (
         <Card key={r.id} style={{ gap: 4 }}>

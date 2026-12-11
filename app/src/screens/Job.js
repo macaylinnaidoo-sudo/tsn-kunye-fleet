@@ -70,7 +70,7 @@ export default function Job({ job, pos, refresh, go }) {
         <Btn title="Navigate in Waze" onPress={() => waze(job.pickup_lat, job.pickup_lng)} />
         <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(job.pickup_lat, job.pickup_lng)} />
         <Btn title="I've arrived at pickup" kind="secondary" busy={busy} onPress={() => move('at_pickup', 'arrived_pickup')} />
-        <L>Arrival is also logged by itself when you reach the site.</L>
+        <L>The app also marks you as arrived when you reach the site.</L>
       </>)}
       {job.status === 'at_pickup' && (<>
         <Btn title="Loaded, start trip" busy={busy} onPress={() => move('in_transit', 'departed_pickup')} />
@@ -80,7 +80,7 @@ export default function Job({ job, pos, refresh, go }) {
         <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(job.drop_lat, job.drop_lng)} />
         <Btn title="I've arrived at drop-off" kind="secondary" busy={busy} onPress={() => move('at_drop', 'arrived_drop')} />
       </>)}
-      {job.status === 'at_drop' && <Btn title="Capture POD" onPress={() => go('pod')} />}
+      {job.status === 'at_drop' && <Btn title="Delivered: take proof of delivery" onPress={() => go('pod')} />}
 
       <Card>
         <L>Pickup</L><Text style={{ fontSize: 17, color: C.ink }}>{job.pickup_name}{job.pickup_at ? `, ${timeOf(job.pickup_at)}` : ''}</Text>

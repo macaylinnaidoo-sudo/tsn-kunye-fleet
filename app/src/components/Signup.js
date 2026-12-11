@@ -5,8 +5,8 @@ import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, Password
 import { LegalLink, TERMS_VERSION, LEGAL_CONTACT } from './Legal';
 
 const KINDS = [
-  ['transporter', 'Transporter', 'I run trucks: control room, drivers, loads and PODs'],
-  ['client', 'Client (shipper)', 'I need loads moved and want to book and track trucks'],
+  ['transporter', 'Transporter', 'I run trucks and drivers'],
+  ['client', 'Client (shipper)', 'I need loads moved and want to book trucks'],
 ];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -74,7 +74,7 @@ export function Register({ onBack }) {
     <>
       <Eyebrow text="CHECK YOUR EMAIL" />
       <H>Confirm your email</H>
-      <Notice text={`We sent a link to ${sent}. Open it on this device to confirm your email and finish registering. Check your spam folder too. The link expires in 24 hours.`} />
+      <Notice text={`We sent a link to ${sent}. Open it on this device to confirm your email and finish registering. Check your spam folder too. The link expires in an hour.`} />
       <L>Already have an account with this email? Then no new email is sent: just sign in.</L>
       <Btn title="Send the email again" kind="secondary" onPress={async () => {
         const { error } = await supabase.auth.resend({ type: 'signup', email: sent, options: { emailRedirectTo: SITE_URL } });

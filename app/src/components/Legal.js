@@ -59,7 +59,7 @@ export function LegalPage({ which, onBack }) {
 // Inline links that open the full text in a new tab on the website.
 export function LegalLink({ which, children }) {
   return (
-    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`/${which}`)} hitSlop={6}>
+    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(which === 'privacy' ? '/privacy.html' : `/${which}`)} hitSlop={6}>
       <Text style={{ color: C.redInk, fontWeight: '600', textDecorationLine: 'underline', fontFamily: FONT }}>{children}</Text>
     </Pressable>
   );
@@ -69,5 +69,6 @@ export function LegalLink({ which, children }) {
 export function legalPath() {
   if (typeof window === 'undefined' || !window.location) return null;
   const p = window.location.pathname.replace(/\/+$/, '');
-  return p === '/terms' ? 'terms' : p === '/privacy' ? 'privacy' : null;
+  // The store-facing static public/privacy.html wins when it is on the server; until then the app shows its own copy.
+  return p === '/terms' ? 'terms' : (p === '/privacy' || p === '/privacy.html') ? 'privacy' : null;
 }

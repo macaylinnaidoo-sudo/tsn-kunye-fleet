@@ -39,7 +39,7 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
+    const { data } = await supabase.from('profiles').select('*, companies!profiles_company_id_fkey(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
     if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);

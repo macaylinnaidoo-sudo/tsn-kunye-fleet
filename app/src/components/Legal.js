@@ -59,7 +59,7 @@ export function LegalPage({ which, onBack }) {
 // Inline links that open the full text in a new tab on the website.
 export function LegalLink({ which, children }) {
   return (
-    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(which === 'privacy' ? '/privacy.html' : `/${which}`)} hitSlop={6}>
+    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`https://fleet.tsnkunye.co.za/${which === 'privacy' ? 'privacy.html' : which}`)} hitSlop={6}>
       <Text style={{ color: C.redInk, fontWeight: '600', textDecorationLine: 'underline', fontFamily: FONT }}>{children}</Text>
     </Pressable>
   );

@@ -127,6 +127,30 @@ export function Eyebrow({ text }) {
   );
 }
 
+
+// Tappable pill used for every choice in the app (who you are, which client, filters, plan).
+// Selected: solid TSN red. Not selected: frosted glass capsule.
+export function PillButton({ text, on, onPress, badge, sub, disabled }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} accessibilityHint={sub}
+      onPress={onPress} disabled={disabled}
+      style={({ pressed }) => [styles.pb, on ? styles.pbOn : styles.pbOff, (pressed || disabled) && { opacity: 0.75 }]}>
+      <Text numberOfLines={1} style={[styles.pbText, { color: on ? C.onRed : C.ink }]}>{text}{badge ? `  ${badge}` : ''}</Text>
+    </Pressable>
+  );
+}
+
+// A row of pills; items are [key, label] or [key, label, badge].
+export function Pills({ items, value, onChange, style }) {
+  return (
+    <View accessibilityRole="radiogroup" style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>
+      {items.map(([k, label, badge]) => (
+        <PillButton key={k} text={label} badge={badge} on={value === k} onPress={() => onChange(k)} />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   btn: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
   pri: { backgroundColor: C.red, ...GLOW },
@@ -150,6 +174,10 @@ const styles = StyleSheet.create({
   statBlob: { position: 'absolute', top: -40, right: -30, width: 120, height: 120, borderRadius: 60, opacity: 0.22 },
   statNum: { fontSize: 38, fontWeight: '800', letterSpacing: -1, fontFamily: FONT, fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 14, fontWeight: '600', color: C.mut, fontFamily: FONT },
+  pb: { minHeight: 46, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', borderWidth: 1 },
+  pbOn: { backgroundColor: C.red, borderColor: C.red, ...GLOW },
+  pbOff: { ...CARD_GLASS, borderColor: C.rim, ...SHADOW },
+  pbText: { fontSize: 16, fontWeight: '700', fontFamily: FONT },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.redSoft, borderWidth: 1, borderColor: alpha(C.red, 0.25) },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
   eyebrowText: { color: C.redInk, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: FONT }

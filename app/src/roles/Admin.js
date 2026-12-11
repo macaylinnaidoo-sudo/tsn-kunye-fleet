@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, toE164, isValidPhone } from '../lib';
-import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow, Pills } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
 import RateCards from '../components/RateCards';
@@ -34,16 +34,7 @@ export default function Admin({ profile, Shell }) {
 }
 
 function Choice({ items, value, onChange }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {items.map(([k, label]) => (
-        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: value === k ? C.red : C.line, backgroundColor: value === k ? C.redSoft : C.fill }}>
-          <Text style={{ fontWeight: '700', color: value === k ? C.redInk : C.ink }}>{label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <Pills items={items} value={value} onChange={onChange} />;
 }
 
 function Users() {

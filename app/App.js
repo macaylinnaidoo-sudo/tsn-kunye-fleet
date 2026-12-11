@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
-import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill } from './src/ui';
+import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills } from './src/ui';
 import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
@@ -106,6 +106,12 @@ export function Shell({ children, wide }) {
             ) : null}
           </View>
           {children}
+          {openAccount ? (
+            <View style={{ gap: 6, marginTop: 12 }}>
+              <Text style={styles.foot}>🔒 Encrypted connection. Your data is processed under POPIA and only shown to the companies on your loads.</Text>
+              <LegalLinks />
+            </View>
+          ) : null}
           {BRAND.logo ? <Text style={styles.powered}>Powered by TSN Kunye Fleet</Text> : null}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -152,49 +158,30 @@ function Login() {
   const [registering, setRegistering] = useState(false);
   function pick(r) { chosenRole = r; setRole(r); }
   if (registering) return <><Register onBack={() => setRegistering(false)} /><Footer /></>;
-  if (!role) {
-    return (
-      <>
-        <Eyebrow text="FLEET · LIVE LOADS · POD" />
-        <View>
-          <Text style={styles.hero}>Bridging the gap</Text>
-          <Text style={[styles.hero, { color: C.redInk }]}>on every load.</Text>
-        </View>
-        <L>Who are you signing in as?</L>
-        <Notice text={RESET_LINK.error} tone="warn" />
-        <View style={styles.list}>
-          {ROLES.map(([k, name, sub], i) => (
-            <Pressable key={k} accessibilityRole="button" onPress={() => pick(k)}
-              style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { backgroundColor: C.fill }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>{name}</Text>
-                <Text style={styles.rowSub}>{sub}</Text>
-              </View>
-              <Text style={styles.chev}>›</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Pressable accessibilityRole="button" onPress={() => setRegistering(true)}
-          style={({ pressed }) => [styles.list, styles.row, pressed && { backgroundColor: C.fill }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>New here? Register your company</Text>
-            <Text style={styles.rowSub}>Transporters: 3 months free. Clients: always free.</Text>
-          </View>
-          <Text style={styles.chev}>›</Text>
-        </Pressable>
-        <Footer />
-      </>
-    );
-  }
-  if (role !== 'driver' && (forgot !== null || RESET_LINK.error)) {
+  if (role !== null && role !== 'driver' && (forgot !== null || RESET_LINK.error)) {
     return <><ForgotEmail start={forgot ?? ''} onBack={() => { RESET_LINK.error = ''; setForgot(null); }} /><Footer /></>;
   }
   return (
     <>
-      <Eyebrow text={ROLE_NAME[role].toUpperCase()} />
-      <H>Sign in</H>
-      {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
-      <Btn title="Back: pick a different profile" kind="ghost" onPress={() => pick(null)} />
+      <Eyebrow text="FLEET · LIVE LOADS · POD" />
+      <View>
+        <Text style={styles.hero}>Bridging the gap</Text>
+        <Text style={[styles.hero, { color: C.redInk }]}>on every load.</Text>
+      </View>
+      <L>Who are you signing in as?</L>
+      <Notice text={RESET_LINK.error} tone="warn" />
+      <Pills items={ROLES.map(([k, name]) => [k, name])} value={role} onChange={pick} />
+      {role ? (
+        <Card style={{ gap: 14 }}>
+          <Text style={styles.cardTitle}>Sign in as {ROLE_NAME[role].toLowerCase()}</Text>
+          <L>{ROLES.find(([k]) => k === role)[2]}</L>
+          {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
+        </Card>
+      ) : null}
+      <View style={{ gap: 8, marginTop: 4 }}>
+        <L>New here? Transporters get 3 months free. Clients are always free.</L>
+        <Btn title="Register your company" kind="secondary" onPress={() => setRegistering(true)} />
+      </View>
       <Footer />
     </>
   );

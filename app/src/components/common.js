@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Portal from './Portal';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, FONT, SHADOW, CARD_GLASS, GLASS } from '../lib';
-import { Pill } from '../ui';
+import { Pill, Pills } from '../ui';
 
 export const STATUS = {
   requested: ['Waiting for a driver', 'warn'], assigned: ['Driver assigned', 'mut'], at_pickup: ['At pickup', 'warn'],
@@ -17,18 +17,7 @@ export function StatusPill({ status }) {
 
 export function Tabs({ tabs, value, onChange, bottom }) {
   if (bottom) return <BottomTabs tabs={tabs} value={value} onChange={onChange} />;
-  // iOS segmented control: grey capsule track, white selected segment.
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2, padding: 3, borderRadius: 999, backgroundColor: C.fill, alignSelf: 'flex-start' }}>
-      {tabs.map(([k, label, badge]) => (
-        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={[{ minHeight: 38, paddingHorizontal: 13, borderRadius: 999, justifyContent: 'center',
-            backgroundColor: value === k ? C.seg : 'transparent' }]}>
-          <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: value === k ? '600' : '500', color: C.ink, fontFamily: FONT }}>{label}{badge ? `  ${badge}` : ''}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <Pills items={tabs} value={value} onChange={onChange} />;
 }
 
 // Floating liquid-glass tab bar at the bottom of the screen, like iOS. One per screen.
@@ -48,12 +37,12 @@ function BottomBar({ tabs, value, onChange }) {
             <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge}` : label}
               onPress={() => onChange(k)}
               style={({ pressed }) => [{ flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: tabs.length > 5 ? 2 : 6,
-                backgroundColor: on ? C.redSoft : 'transparent' }, pressed && { opacity: 0.7 }]}>
+                backgroundColor: on ? C.red : 'transparent' }, pressed && { opacity: 0.7 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text numberOfLines={1} style={{ fontSize: tabs.length > 5 ? 12 : 14, fontWeight: on ? '700' : '500', color: on ? C.redInk : C.ink, fontFamily: FONT }}>{label}</Text>
+                <Text numberOfLines={1} style={{ fontSize: tabs.length > 5 ? 12 : 14, fontWeight: on ? '700' : '500', color: on ? C.onRed : C.ink, fontFamily: FONT }}>{label}</Text>
                 {badge ? (
                   <Text style={{ minWidth: 20, paddingHorizontal: 6, height: 20, lineHeight: 20, borderRadius: 10, overflow: 'hidden', textAlign: 'center',
-                    fontSize: 12, fontWeight: '700', color: C.onRed, backgroundColor: C.red, fontFamily: FONT }}>{badge}</Text>
+                    fontSize: 12, fontWeight: '700', color: on ? C.redInk : C.onRed, backgroundColor: on ? C.white : C.red, fontFamily: FONT }}>{badge}</Text>
                 ) : null}
               </View>
             </Pressable>

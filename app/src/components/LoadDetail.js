@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, timeOf, hms } from '../lib';
 import { rand } from './RateCards';
-import { Btn, Card, ErrorText, Field, H, L, Pill } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L, Pill, PillButton } from '../ui';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
 import TripCost from './TripCost';
@@ -193,10 +193,5 @@ export default function LoadDetail({ id, profile, onBack }) {
 }
 
 function Chip({ on, text, onPress }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.red : C.line, backgroundColor: on ? C.redSoft : C.fill }}>
-      <Text style={{ fontWeight: '700', color: on ? C.redInk : C.ink }}>{text}</Text>
-    </Pressable>
-  );
+  return <PillButton on={on} text={text} onPress={onPress} />;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, FONT, SITE_URL, toE164, isValidPhone, passwordRules, authMessage } from '../lib';
-import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField } from '../ui';
+import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pills } from '../ui';
 import { LegalLink, TERMS_VERSION, LEGAL_CONTACT } from './Legal';
 
 const KINDS = [
@@ -97,15 +97,9 @@ export function Register({ onBack }) {
     <>
       <Eyebrow text="REGISTER YOUR COMPANY" />
       <H>What best describes you?</H>
-      <View style={{ gap: 10 }}>
-        {KINDS.map(([k, name, sub]) => (
-          <Pressable key={k} accessibilityRole="button" onPress={() => setKind(k)}>
-            <Card style={{ gap: 4 }}>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink, fontFamily: FONT }}>{name}</Text>
-              <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>{sub}</Text>
-            </Card>
-          </Pressable>
-        ))}
+      <Pills items={KINDS.map(([k, name]) => [k, name])} value={kind} onChange={setKind} />
+      <View style={{ gap: 6 }}>
+        {KINDS.map(([k, name, sub]) => <L key={k}><Text style={{ fontWeight: '700', color: C.ink }}>{name}: </Text>{sub}</L>)}
       </View>
       <L>Drivers don't register here: your control room adds you.</L>
       <Btn title="Back to sign in" kind="ghost" onPress={onBack} />
@@ -116,9 +110,10 @@ export function Register({ onBack }) {
     <>
       <Eyebrow text={kind === 'transporter' ? 'REGISTER · TRANSPORTER' : 'REGISTER · CLIENT'} />
       <H>Create your account</H>
+      <Pills items={KINDS.map(([k, name]) => [k, name])} value={kind} onChange={setKind} />
       <L>{kind === 'transporter'
-        ? '3 months free with everything on. No card needed. We check every new company, usually within one working day.'
-        : 'Free for clients. We check every new company, usually within one working day.'}</L>
+        ? '3 months free with everything on. No card needed. We check every new company.'
+        : 'Free for clients. We check every new company.'}</L>
       <Field label="Company name" value={f.company} onChangeText={set('company')} autoComplete="organization" placeholder="Mzansi Haulage (Pty) Ltd" />
       <Field label="Company registration number (optional)" value={f.reg_no} onChangeText={set('reg_no')} placeholder="2019/123456/07" hint="Helps us approve you faster." />
       <Field label="Your full name" value={f.full_name} onChangeText={set('full_name')} autoComplete="name" />
@@ -137,7 +132,7 @@ export function Register({ onBack }) {
       </Tick>
       <ErrorText text={err} />
       <Btn title="Create account" onPress={go} busy={busy} />
-      <Btn title="Back" kind="ghost" onPress={() => setKind(null)} />
+      <Btn title="Back to sign in" kind="ghost" onPress={onBack} />
     </>
   );
 }
@@ -173,14 +168,7 @@ export function FinishRegistration({ user, onDone }) {
       <Eyebrow text="EMAIL CONFIRMED" />
       <H>Finish registering</H>
       <L>Check your company details, then press Register company.</L>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {KINDS.map(([k, name]) => (
-          <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)}
-            style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: kind === k ? C.red : C.line, backgroundColor: kind === k ? C.redSoft : C.fill }}>
-            <Text style={{ fontWeight: '700', color: kind === k ? C.redInk : C.ink }}>{name}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Pills items={KINDS.map(([k, name]) => [k, name])} value={kind} onChange={setKind} />
       <Field label="Company name" value={f.company} onChangeText={set('company')} />
       <Field label="Company registration number (optional)" value={f.reg_no} onChangeText={set('reg_no')} />
       <Field label="Your full name" value={f.full_name} onChangeText={set('full_name')} />
@@ -206,7 +194,7 @@ export function AwaitingApproval({ profile, onRefresh }) {
       {rejected
         ? <L>{`${co.review_note ? co.review_note + ' ' : ''}If you think this is a mistake, email ${LEGAL_CONTACT}.`}</L>
         : <>
-          <Notice tone="info" text="We check every new company before it goes live, usually within one working day. We may phone you to confirm your details." />
+          <Notice tone="info" text="We check every new company before it goes live. We may phone you to confirm your details." />
           <L>{co.kind === 'transporter'
             ? 'Once approved you can add trucks, drivers and customers and start booking loads. Your 3 month free trial starts on the day you are approved.'
             : 'Once approved you can book loads with transporters on TSN Kunye Fleet.'}</L>

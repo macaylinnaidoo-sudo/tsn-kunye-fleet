@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { C, FONT, GLASS, SHADOW, GLOW, CARD_GLASS, alpha } from './lib';
+import { Icon, IconTile, isIcon } from './icons';
 import { haptic } from './native';
 
 const WEB = Platform.OS === 'web';
@@ -59,7 +60,7 @@ export function Section({ title, summary, icon, open: start = false, tone, child
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={title} accessibilityHint={open ? 'Closes this section' : 'Opens this section'}
         onPress={() => { haptic(); setOpen((o) => !o); }}
         style={({ pressed }) => [styles.secHead, EASE, pressed && { backgroundColor: C.fill }]}>
-        {icon ? <Text style={styles.secIcon}>{icon}</Text> : null}
+        {isIcon(icon) ? <IconTile name={icon} tone={tone === 'bad' ? 'bad' : 'brand'} /> : icon ? <Text style={styles.secIcon}>{icon}</Text> : null}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[styles.secTitle, tone === 'bad' && { color: C.bad }]}>{title}</Text>
           {summary && !open ? <Text numberOfLines={1} style={styles.hint}>{summary}</Text> : null}
@@ -132,7 +133,10 @@ export function Checklist({ items }) {
   return (
     <View style={{ gap: 4 }} accessibilityRole="list">
       {items.map(([text, ok]) => (
-        <Text key={text} style={[styles.hint, { color: ok ? C.ok : C.mut }]}>{ok ? '✓' : '○'}  {text}</Text>
+        <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name={ok ? 'check' : 'circle'} size={16} color={ok ? C.ok : C.mut} weight={ok ? 2.4 : 1.8} />
+          <Text style={[styles.hint, { color: ok ? C.ok : C.mut }]}>{text}</Text>
+        </View>
       ))}
     </View>
   );

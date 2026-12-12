@@ -25,7 +25,7 @@ export default function LoadDetail({ id, profile, onBack }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const role = profile.role;
-  const ops = role === 'dispatcher' || role === 'admin';
+  const ops = role === 'dispatcher' || role === 'manager' || role === 'admin';
   // The phone's back button closes this screen, like the Back link.
   useBack(true, onBack);
   const back = () => go(onBack, 'back');

@@ -37,7 +37,7 @@ export function setActiveChat(id) {
 export function useChatFeed(profile) {
   const id = profile?.id;
   useEffect(() => {
-    if (!id || !['driver', 'dispatcher', 'client'].includes(profile.role)) return undefined;
+    if (!id || !['driver', 'dispatcher', 'manager', 'client'].includes(profile.role)) return undefined;
     refreshChats();
     const ch = supabase.channel('chat-feed-' + id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (e) => {

@@ -118,6 +118,7 @@ export function permsFor(role) {
   const notes = {
     driver: 'New jobs and changes from your control room.',
     dispatcher: 'New bookings, driver alerts and breakdowns.',
+    manager: 'New bookings, driver alerts and breakdowns.',
     admin: 'New bookings, driver alerts and breakdowns.',
     client: 'When your truck is on the way and when a delivery note is ready to approve.'
   };

@@ -51,7 +51,7 @@ select public.t_fail('register rejects bad phone', $$select public.register_comp
 select public.t_fail('register rejects admin kind', $$select public.register_company('admin','New Trans','New Person','+27821234567','2026-12-11')$$);
 select public.t_ok('transporter registers', $$select public.register_company('transporter','New Trans','New Person','+27821234567','2026-12-11')$$);
 select public.t_fail('cannot register twice', $$select public.register_company('client','Another','New Person','+27821234567','2026-12-11')$$);
-select public.t_true('now dispatcher of pending company', $$select p.role='dispatcher' and c.status='pending' and p.popia_consent_at is not null from profiles p join companies c on c.id=p.company_id where p.id=auth.uid()$$);
+select public.t_true('now company admin of pending company', $$select p.role='manager' and c.status='pending' and p.popia_consent_at is not null from profiles p join companies c on c.id=p.company_id where p.id=auth.uid()$$);
 select public.t_true('pending transporter sees only itself', $$select count(*) = 1 from companies$$);
 select public.t_fail('pending transporter cannot add truck', $$insert into trucks (company_id, reg) values (my_company(), 'NEW 1 GP')$$);
 select public.t_ok('pending transporter can add own customer', $$insert into customers (transporter_id, name) values (my_company(), 'Farm Co')$$);

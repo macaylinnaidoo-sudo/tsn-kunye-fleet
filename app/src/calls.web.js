@@ -246,7 +246,7 @@ function stopRing() { clearInterval(ringLoop); ringLoop = null; navigator.vibrat
 export function CallLayer({ profile }) {
   const s = useCall();
   useEffect(() => {
-    if (!profile?.id || !['driver', 'dispatcher', 'client'].includes(profile.role)) return undefined;
+    if (!profile?.id || !['driver', 'dispatcher', 'manager', 'client'].includes(profile.role)) return undefined;
     me = profile;
     const ch = supabase.channel('calls-' + profile.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'calls' }, (e) => onInsert(e.new))

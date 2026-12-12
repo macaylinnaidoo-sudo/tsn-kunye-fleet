@@ -8,6 +8,7 @@ import { haptic } from '../native';
 const STARTERS = {
   driver: ['How do I start my shift?', 'How do I send proof of delivery?', 'My truck broke down, what do I do?'],
   dispatcher: ['How do I assign a driver?', 'Where do I see driver alerts?', 'How do I book a load for a client?'],
+  manager: ['Where do I see profit per truck?', 'How do I download a report?', 'How do I add a control room login?'],
   client: ['How do I book a truck?', 'How do I dispute a delivery?', 'What does the delivery note check mean?'],
   admin: ['How do I add a driver login?', 'How do I add a truck?', 'A driver forgot their password']
 };

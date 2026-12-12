@@ -55,16 +55,26 @@ There are four profiles. On the sign-in page you first pick your profile: Driver
 - A transporter can also invite you by email with an onboarding form: open the link, check your company details, choose a password and tap "Finish and open my account".
 - After delivery: "Approve delivery", or write what is wrong and tap "Dispute delivery" if something is wrong (for example damage or shortage). "Cancel load" works while the load is still waiting for a driver; after that, ask the control room, who can cancel until the driver is on the way.
 
-## Admin (TSN Kunye)
+## Company admin (a transporter's management, the "Admin" profile on the sign-in page)
+- Sees everything in their own company only. Tabs: Figures, Control room, Reports and Team. "Billing" (top right) shows the plan and invoices.
+- Figures: pick the period (This month, Last month, Last 3 months, This year). Tiles show profit, income, running costs, margin, loads, on time at pickup, waiting over free time and average POD sign-off. "Per truck", "Per client" and "Per driver" show loads, km, income, cost, profit, margin, cost per km and on-time % for each. "Month by month" and "Loads that lost money" are below.
+- Costs per load come from diesel (official monthly price), each truck's fuel use and maintenance per km, driver pay, tolls and other costs. If a truck's fuel use or a driver's pay is not set, the company default is used and a note says so: set them under Control room, Fleet. Loads with no price count as cost only.
+- Reports: spreadsheets (every load with its costs and profit, profit per truck, per client, per driver) open in Excel. "Open management report" and "Open client scorecard" open a page; tap "Save as PDF or print" and choose Save as PDF. The client scorecard is for sending to a client and never shows costs or profit.
+- Control room: everything the control room has (loads, messages, map, alerts, new load, customers, fleet with driver and truck files).
+- Team: "Add a person" for a Control room, Admin or Driver login (email for office staff, cell number for drivers); the temporary password shows once. "Manage" on a person: change their name, "Reset password", "Make admin" or "Make control room", and "Block login" when someone leaves (undo with "Unblock login").
+- On-time means the truck reached pickup no later than 30 minutes after the booked time.
+
+## TSN Kunye platform admin (TSN Kunye staff only, "TSN Kunye staff sign-in" on the sign-in page)
 - Tabs: Ops (everything the control room sees, across all companies), Sign-ups (approve or turn down new companies), Billing, Users, Companies and Diesel.
 - Companies and trucks: add a transporter or client company, then add trucks (registration) to a transporter.
-- Users: "Add a user": pick the profile, full name, and the login (cell number for drivers, email for others), and the company. "Create login" shows a temporary password once: pass it on privately. "Reset password" makes a new temporary password.
+- Companies: "Figures" on a transporter shows its profit and reports, like its company admin sees them.
+- Users: "Make company admin" or "Make control room" switches an office login. "Add a user": pick the profile, full name, and the login (cell number for drivers, email for others), and the company. "Create login" shows a temporary password once: pass it on privately. "Reset password" makes a new temporary password.
 
 ## Privacy
 Personal information is handled under POPIA. Each company only sees its own loads, drivers and photos.`;
 
 function systemPrompt(p: { name: string; role: string; company: string }) {
-  const roleName = { driver: 'Driver', dispatcher: 'Control room', client: 'Client', admin: 'Admin' }[p.role] ?? p.role;
+  const roleName = { driver: 'Driver', dispatcher: 'Control room', manager: 'Company admin', client: 'Client', admin: 'TSN Kunye platform admin' }[p.role] ?? p.role;
   return `You are the help assistant inside the TSN Kunye Fleet app, a South African trucking app for booking loads, tracking trucks and proof of delivery.
 You are talking to ${p.name || 'a user'}, signed in with the ${roleName} profile${p.company ? ` at ${p.company}` : ''}. Answer for that profile first.
 

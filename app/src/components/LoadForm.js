@@ -83,7 +83,7 @@ export default function LoadForm({ mode, profile, onDone }) {
   const [quote, setQuote] = useState(null);   // { price, rate_note } or {} when no rate is set
   const [agreed, setAgreed] = useState('');
   // Control room only: its own customers, who are not on the platform.
-  const own = mode !== 'client' && profile.role === 'dispatcher';
+  const own = mode !== 'client' && ['dispatcher', 'manager'].includes(profile.role);
   const [customers, setCustomers] = useState([]);
   const [customer, setCustomer] = useState(null);       // id of an own customer
   const [newCust, setNewCust] = useState(null);         // { name, contact_name, phone, email } while adding one

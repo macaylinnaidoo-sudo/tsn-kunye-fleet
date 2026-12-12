@@ -27,6 +27,7 @@ nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:24px;font-size:15px}
 <tr><td>Photos: vehicle checks, signed delivery notes (PODs)</td><td>Proof of the truck's condition and of delivery for the transporter and the client.</td></tr>
 <tr><td>Driver and truck documents: ID or passport, driver's licence, PrDP, licence disc, roadworthy, insurance and similar</td><td>So the transporter can check that drivers and trucks are legal to run, and be reminded before documents expire.</td></tr>
 <tr><td>Shift times, job events, issues reported and voice notes</td><td>To run the load, report problems and settle disputes.</td></tr>
+<tr><td>Messages, photos and voice notes sent in Messages, and a log of calls (who called, when, how long)</td><td>So the control room can talk to its clients and drivers inside the app. Voice and video calls go directly between the two phones and are never recorded or stored.</td></tr>
 <tr><td>Questions typed into the Help chat</td><td>To answer how to use the app.</td></tr>
 <tr><td>Company billing contact, VAT number and invoices (transporters only)</td><td>To invoice the company for its subscription.</td></tr>
 <tr><td>Device permission choices and app settings stored on your phone</td><td>So the app remembers what you allowed.</td></tr>
@@ -37,7 +38,7 @@ nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:24px;font-size:15px}
 <p>Delivery note photos, driver and truck documents, and Help chat questions are sent to Anthropic's Claude AI to read and check them (for example: is this a valid, unexpired licence). Anthropic processes this data on our behalf on servers in the USA and does not use it to train its models. You give permission for this when you first sign in, and a person can always overrule an AI result.</p></div>
 
 <div class="card"><h2>Who else sees your information</h2>
-<p><strong>Inside the app:</strong> your own company sees its records. The client on a load sees its progress, the driver's name, the truck, its live position while the load is under way, and the POD. Clients never see a transporter's rate cards. A driver sees only their own jobs.</p>
+<p><strong>Inside the app:</strong> your own company sees its records. The client on a load sees its progress, the driver's name, the truck, its live position while the load is under way, and the POD. Clients never see a transporter's rate cards. A driver sees only their own jobs. Messages: a control room talks with the clients it works with and with its own drivers; everyone at that control room or client company can read their company's conversations. Clients and drivers do not message each other, and TSN Kunye staff do not read conversations.</p>
 <p><strong>Service providers</strong> that process data for us under contract, with the same or stronger protection as this policy:</p>
 <table>
 <tr><td>Supabase</td><td>Database, sign-in and file storage, servers in Ireland (EU)</td></tr>
@@ -54,6 +55,7 @@ nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:24px;font-size:15px}
 <li>Your account details: until you delete your account, or your company removes you.</li>
 <li>Driver location: the latest position, plus the points recorded on each job (clock-in, arrival and departure).</li>
 <li>Load records, PODs, vehicle checks and billing records: while the company's account is open and for five years after it closes (tax records), then deleted.</li>
+<li>Messages and call logs: while the company's account is open. When you delete your account, the messages you sent are deleted too.</li>
 <li>Driver documents: until replaced, removed by the transporter, or the driver deletes their account.</li>
 </ul></div>
 

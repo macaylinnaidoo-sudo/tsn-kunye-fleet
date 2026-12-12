@@ -33,7 +33,7 @@ function BottomTabs(props) {
 
 const WEB = Platform.OS === 'web';
 // Short names so up to six tabs fit on a phone.
-const SHORT = { 'New load': 'New', 'Book a truck': 'Book', Operations: 'Ops', Subscribers: 'Billing', Companies: 'Companies', Customers: 'Customers' };
+const SHORT = { Messages: 'Chats', 'New load': 'New', 'Book a truck': 'Book', Operations: 'Ops', Subscribers: 'Billing', Companies: 'Companies', Customers: 'Customers' };
 
 function BottomBar({ tabs, value, onChange }) {
   const pick = (k) => {
@@ -100,6 +100,7 @@ function scrollTop() {
 // Simple line icons for the tab bar (24 x 24).
 const ICONS = {
   loads: ['M2.5 6.5h11v9.5h-11z', 'M13.5 10h4.2l3.3 3.4v2.6h-7.5z', 'C7 17.5 2', 'C17 17.5 2'],
+  messages: ['M4 5.5h16v10.5H9.5L5 19.5V16H4z', 'M8 9.5h8M8 12.5h5'],
   map: ['M12 21s-6.5-5.7-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.3 12 21 12 21z', 'C12 9.8 2.4'],
   alerts: ['M6 16.5v-5.2a6 6 0 0 1 12 0v5.2l1.8 1.8H4.2z', 'M10 20.5a2.2 2.2 0 0 0 4 0'],
   new: ['C12 12 9', 'M12 8v8M8 12h8'],

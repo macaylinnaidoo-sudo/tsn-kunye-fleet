@@ -3,11 +3,13 @@ import { View } from 'react-native';
 import * as Location from 'expo-location';
 import { supabase, timeOf, notify, confirmAction } from '../lib';
 import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
+import { useUnread } from '../chat';
 
 const STAGE = { assigned: 'Next job', at_pickup: 'At pickup', in_transit: 'On the road', at_drop: 'At drop-off' };
 
 export default function Home({ uid, profile, shift, job, loads, refresh, go, checkedToday }) {
   const [busy, setBusy] = useState(false);
+  const unread = useUnread();
   const first = (profile?.full_name || 'driver').split(' ')[0];
   const hour = new Date().getHours();
   const hello = hour < 4 ? 'Evening' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
@@ -64,6 +66,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
         </Card>
       )}
 
+      <Btn title={unread ? `Messages and calls (${unread} new)` : 'Message or call control room'} kind={unread ? 'primary' : 'secondary'} onPress={() => go('chat')} />
       <Btn title="Report an issue" kind="secondary" onPress={() => go('issue')} />
       {shift && <Btn title="Clock out" kind="ghost" onPress={clockOut} />}
       {!shift && <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />}

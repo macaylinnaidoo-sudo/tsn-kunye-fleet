@@ -35,17 +35,20 @@ There are four profiles. On the sign-in page you first pick your profile: Driver
 - Jobs: "Open job" shows pickup, drop-off and goods. "Navigate in Waze" opens directions. Arriving and leaving pickup and drop-off are recorded automatically from GPS, and waiting time is counted. Past the free time, extra waiting is recorded for billing. "Loaded, start trip" when loading is done.
 - "Report an issue": pick Breakdown, Accident, Delay, Load damage, Road closure or Roadblock, add a note and photos, then "Send report". The control room sees it at once. In danger, use "Call 112" first.
 - Proof of delivery ("Capture POD"): photo of the signed delivery note first, then load and seal photos, the name of the person who received it, and the seal number if there is one. "Submit POD". An AI check reads the delivery note and flags missing signatures, stamps, wrong quantities or seal numbers; the client decides.
+- "Message or call control room" on Home opens a chat with your control room: type a message, 📷 sends a photo, 🎤 records a voice note, 📞 voice call, 🎥 video call. When the control room calls, the phone rings while the app is open: tap Answer or Decline.
 - Bad signal: if sending fails, wait for signal and try again, or phone the control room.
 
 ## Control room (dispatcher at a transporter)
 - Top tiles: loads booked today, trucks on the road, PODs awaiting the client, alerts.
 - Tabs: Loads (open loads; tap one to see details, timeline and POD, and to assign a driver and truck, then "Update assignment"; "Cancel load" before pickup), Map (live driver positions; "Open map" for one driver), Alerts (driver issue reports and vehicle check faults with photos; "Open location", "Mark resolved"; plus the daily vehicle checks list), Customers (your own customers who are not on the app: add, edit, archive), New load (book a load for a platform client you already work with, or for one of your own customers, or add a new customer there: pick the customer, find pickup and drop-off addresses, goods, weight, PO number, pickup time, notes for the driver).
+- Messages tab: chats with each of your drivers and each client you work with (a load together, or an onboarded customer). Everyone in your control room shares these chats. Send text, photos (📷) and voice notes (🎤); 📞 voice call and 🎥 video call. Incoming calls ring on every control room login that has the app open; the first to tap Answer takes it. Calls go phone to phone and are not recorded.
 - New trucks, drivers and logins are added by the TSN Kunye admin for now.
 
 ## Client
 - Tabs: "My loads" and "Book a truck".
 - Booking: type the pickup and drop-off (suburb, street or business) and tap "Find address" for each, then goods, weight in tonnes, optional PO number, optional pickup time written like 2026-12-11 08:00, and notes for the driver (gate code, loading bay, PPE).
 - Each load shows its status (Waiting for a driver, Driver assigned, At pickup, On the road, At drop-off, Delivered POD in, Approved, Disputed, Cancelled), a timeline, GPS waiting time, and after delivery the POD photos and the AI check.
+- Messages tab: chat with the control room of each transporter you work with, send photos and voice notes, and make voice (📞) or video (🎥) calls. You cannot message drivers directly; the control room passes things on.
 - After delivery: "Approve delivery", or write a note and tap "Dispute" if something is wrong (for example damage or shortage). "Cancel load" works while the load is still waiting for a driver; after that, ask the control room, who can cancel until the driver is on the way.
 
 ## Admin (TSN Kunye)

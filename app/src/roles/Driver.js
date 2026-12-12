@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { supabase, metres } from '../lib';
-import { alertUser } from '../permissions';
+import { alertUser, withTimeout } from '../permissions';
 import { go as nav, useBack, usePullRefresh } from '../native';
 import { SkeletonList } from '../ui';
 import Home from '../screens/Home';
@@ -58,7 +58,7 @@ export default function Driver({ uid, profile, Shell }) {
     if (!shift) return;
     let watcher;
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const { status } = await withTimeout(Location.requestForegroundPermissionsAsync(), 15000, { status: 'denied' });
       if (status !== 'granted') return;
       watcher = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, timeInterval: 15000, distanceInterval: 50 },
@@ -87,13 +87,18 @@ export default function Driver({ uid, profile, Shell }) {
   );
 }
 
+// Loads where the phone has been seen inside the pickup area since arriving. Only those may be moved on
+// automatically when the truck drives away: a driver who taps "I've arrived" while the phone's position is
+// off (weak GPS, or the pin is at the wrong gate) must not be marked as departed straight away.
+const seenAtPickup = new Set();
 async function geofence(job, lat, lng, refresh) {
   const toPickup = metres(lat, lng, job.pickup_lat, job.pickup_lng);
   const toDrop = metres(lat, lng, job.drop_lat, job.drop_lng);
   const g = job.geofence_m ?? 300;
+  if (job.status === 'at_pickup' && toPickup < g) seenAtPickup.add(job.id);
   let next = null, type = null;
-  if (job.status === 'assigned' && toPickup < g) { next = 'at_pickup'; type = 'arrived_pickup'; }
-  else if (job.status === 'at_pickup' && toPickup > g * 1.5) { next = 'in_transit'; type = 'departed_pickup'; }
+  if (job.status === 'assigned' && toPickup < g) { next = 'at_pickup'; type = 'arrived_pickup'; seenAtPickup.add(job.id); }
+  else if (job.status === 'at_pickup' && toPickup > g * 1.5 && seenAtPickup.has(job.id)) { next = 'in_transit'; type = 'departed_pickup'; }
   else if (job.status === 'in_transit' && toDrop < g) { next = 'at_drop'; type = 'arrived_drop'; }
   if (!next) return;
   await supabase.from('load_events').insert({ load_id: job.id, type, lat, lng });

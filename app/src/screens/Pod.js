@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { supabase, uploadPhoto, C } from '../lib';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { takePhoto } from './Check';
+import { withTimeout } from '../permissions';
 
 const SHOTS = ['Delivery note', 'Load', 'Seal'];
 
@@ -28,8 +29,9 @@ export default function Pod({ uid, job, pos, refresh, go }) {
       await supabase.from('load_events').insert({ load_id: job.id, type: 'delivered', lat: pos?.lat ?? null, lng: pos?.lng ?? null });
       await supabase.from('loads').update({ status: 'delivered' }).eq('id', job.id);
       setCheck({ status: 'checking' });
-      const { data, error: fnErr } = await supabase.functions.invoke('pod-check', { body: { pod_id: pod.id } });
-      setCheck(fnErr ? { status: 'error' } : data);
+      // The delivery is already saved. A slow check on weak signal must not leave the driver stuck on this screen.
+      const r = await withTimeout(supabase.functions.invoke('pod-check', { body: { pod_id: pod.id } }), 45000, { error: 'timeout' });
+      setCheck(r.error || !r.data?.status ? { status: 'error' } : r.data);
     } catch (e) {
       setErr('Could not send. Check your signal and try again.');
     } finally { setBusy(false); }

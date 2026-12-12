@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import * as Location from 'expo-location';
 import { supabase, timeOf, notify, confirmAction } from '../lib';
+import { withTimeout } from '../permissions';
 import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
+import { useUnread } from '../chat';
 
 const STAGE = { assigned: 'Next job', at_pickup: 'At pickup', in_transit: 'On the road', at_drop: 'At drop-off' };
 
 export default function Home({ uid, profile, shift, job, loads, refresh, go, checkedToday }) {
   const [busy, setBusy] = useState(false);
+  const unread = useUnread();
   const first = (profile?.full_name || 'driver').split(' ')[0];
   const hour = new Date().getHours();
   const hello = hour < 4 ? 'Evening' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
@@ -17,9 +20,11 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
     try {
       // Location is asked for, never forced (App Store 5.1.1(iv)): without it the driver taps the arrival buttons
       // on the job instead, and the control room does not see the truck on the map.
-      const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' }));
+      // Some phone browsers never answer the location question, and a phone indoors can take minutes to get a fix.
+      // Neither may keep the driver from clocking in: give up after a few seconds and clock in without a position.
+      const { status } = await withTimeout(Location.requestForegroundPermissionsAsync(), 12000, { status: 'denied' });
       let p = null;
-      if (status === 'granted') p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+      if (status === 'granted') p = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, timeout: 10000 }), 12000, null);
       else notify('Location is off', "You're clocked in. Your control room won't see you on the map, so tap the arrival buttons on each job yourself. You can turn location on under Account, Permissions.");
       await supabase.from('shifts').insert({ driver_id: uid, truck_id: job?.truck_id ?? null, start_lat: p?.coords.latitude ?? null, start_lng: p?.coords.longitude ?? null });
       await refresh();
@@ -64,6 +69,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
         </Card>
       )}
 
+      <Btn title={unread ? `Messages and calls (${unread} new)` : 'Message or call control room'} kind={unread ? 'primary' : 'secondary'} onPress={() => go('chat')} />
       <Btn title="Report an issue" kind="secondary" onPress={() => go('issue')} />
       {shift && <Btn title="Clock out" kind="ghost" onPress={clockOut} />}
       {!shift && <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />}

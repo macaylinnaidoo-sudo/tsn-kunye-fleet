@@ -156,7 +156,7 @@ Put anything that makes the document unacceptable in "problems", in short plain 
       } as Anthropic.MessageCreateParamsNonStreaming);
     } catch (e) {
       const msg = e instanceof Anthropic.APIError ? `${e.status ?? ''} ${e.message}`.trim() : String(e);
-      await db.from('documents').update({ status: 'error', reasons: ['The AI check did not run. Try again.'], ai_check: { error: msg }, checked_at: new Date().toISOString() }).eq('id', document_id);
+      await db.from('documents').update({ status: 'error', reasons: ['The automatic check did not run. Tap Check again.'], ai_check: { error: msg }, checked_at: new Date().toISOString() }).eq('id', document_id);
       return json({ error: 'AI check failed' }, 502);
     }
 

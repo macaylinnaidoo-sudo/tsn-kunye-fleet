@@ -11,6 +11,8 @@ import LoadDetail from '../components/LoadDetail';
 import FleetMap from '../components/FleetMap';
 import Fleet from '../components/Fleet';
 import Customers from '../components/Customers';
+import Messages from '../components/Messages';
+import { useUnread } from '../chat';
 import { DOC_TYPES, daysUntil } from '../components/Documents';
 import { rand } from '../components/RateCards';
 import { ITEMS as CHECK_ITEMS } from '../screens/Check';
@@ -33,6 +35,8 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [expiring, setExpiring] = useState([]);
   const [joined, setJoined] = useState([]);   // own customers who just finished the onboarding form
   const [loaded, setLoaded] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const unread = useUnread();
   const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
 
   const refresh = useCallback(async () => {
@@ -92,7 +96,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
 
   usePullRefresh(refresh);
   // Lets the page hide its title while a load is open, so the load reads as its own screen.
-  useEffect(() => { onDetail?.(!!open); }, [open, onDetail]);
+  useEffect(() => { onDetail?.(!!open || chatOpen); }, [open, chatOpen, onDetail]);
 
   if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
 
@@ -103,16 +107,20 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const alerts = issues.length + faults.length + expiring.length + joined.length;
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {chatOpen ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Stat value={loaded ? today : '–'} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
         <Stat value={loaded ? moving : '–'} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
         <Stat value={loaded ? pods : '–'} label="Waiting for client sign-off" tone="warn" onPress={() => setTab('loads')} />
         <Stat value={loaded ? alerts : '–'} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
-      </View>
-      <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
-        ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
+      </View>}
+      {chatOpen ? null : <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
+        ['loads', 'Loads', loads.length || ''],
+        // Messages are per control room; the admin's all-companies view has none.
+        ...(myCompany ? [['messages', 'Messages', unread || '']] : []),
+        ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
         ...(myCompany ? [['customers', 'Customers'], ['fleet', 'Fleet']] : [])
-      ]} />
+      ]} />}
+      {tab === 'messages' && myCompany && <Messages profile={profile} onDetail={setChatOpen} />}
 
       {tab === 'loads' && (
         <View style={{ gap: 10 }}>

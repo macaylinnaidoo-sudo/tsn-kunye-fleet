@@ -29,7 +29,8 @@ User Data, Permissions, Payments and target API policies. The rules change, so c
 
 1. Native push notifications (expo-notifications, an APNs key from the Apple account, FCM for Android). Today notifications only work on the website.
 2. Native voice notes (expo-audio). When added, also add the microphone purpose string and remove `RECORD_AUDIO` from `blockedPermissions` in `app.json`.
-3. Deploy the `delete-account` edge function (Verify JWT ON) and upload the new website build so the three pages are live.
+3. Native voice and video calls (react-native-webrtc in an EAS custom build; Expo Go cannot do calls). Messages already work in the native app; calls show a "use the website for now" note. When calls are added natively, add to `app.json`: iOS `NSMicrophoneUsageDescription` "Voice notes and voice or video calls with your control room, clients or drivers in Messages. Only used while you record or are on a call.", change `NSCameraUsageDescription` to "Take photos of the truck check, delivery notes and Messages, and show your face on video calls you start or answer.", add Android `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` (remove `RECORD_AUDIO` from `blockedPermissions`), and use CallKit / ConnectionService only if calls must ring when the app is closed (needs native push first).
+4. Deploy the `delete-account` edge function (Verify JWT ON) and upload the new website build so the three pages are live.
 
 ## What Tristan needs to do (accounts, fees, store forms)
 
@@ -57,7 +58,7 @@ Data is not used for tracking and not linked to third-party advertising.
 | Precise location | Yes (drivers, app open only) | Yes | App functionality |
 | Photos | Yes | Yes | App functionality |
 | Audio (voice notes, website only for now) | Website only | Yes | App functionality |
-| Other user content (issues, Help chat questions) | Yes | Yes | App functionality, customer support |
+| Other user content (issues, Help chat questions, Messages) | Yes | Yes | App functionality, customer support |
 | Sensitive info (ID, licence, PrDP copies) | Yes (drivers) | Yes | App functionality |
 | User ID | Yes | Yes | App functionality |
 | Crash data, analytics, advertising data | No | | |
@@ -65,7 +66,7 @@ Data is not used for tracking and not linked to third-party advertising.
 ## Google Play Data safety answers
 
 - Data is encrypted in transit: Yes. Users can request deletion: Yes (in the app and the web page).
-- Collected: personal info (name, email, phone, government ID images), precise location, photos, audio (website only for now), messages (Help chat), app activity (job events).
+- Collected: personal info (name, email, phone, government ID images), precise location, photos, audio (website only for now), messages (Help chat and in-app Messages between control rooms, clients and drivers; calls are peer to peer and not recorded), app activity (job events).
 - Shared: none in Google's sense (service providers acting for us do not count as sharing).
 - Purposes: app functionality, account management, fraud prevention and security (document checks).
 - Background location: none.

@@ -9,6 +9,8 @@ import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
 import HelpChat from './src/components/HelpChat';
+import { CallLayer } from './src/calls';
+import { useChatFeed } from './src/chat';
 import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
@@ -84,7 +86,13 @@ export default function App() {
   }
   const props = { uid, profile, Shell };
   const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
-  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
+  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /><Talk profile={profile} /></HelpRole.Provider></AccountButton.Provider>;
+}
+
+// Message badges and alerts, and incoming calls, while signed in (any screen).
+function Talk({ profile }) {
+  useChatFeed(profile);
+  return <CallLayer profile={profile} />;
 }
 
 // Lets the top bar show an "Account" button once someone is signed in.
@@ -230,6 +238,11 @@ function PullIndicator() {
 
 // "Add to Home Screen" tip for phones using the website in the browser. Hidden for 7 days when closed.
 const INSTALL_KEY = 'tsn-install-hidden';
+const INSTALL_STEPS = {
+  ios: 'Tap the Share button ⬆︎ in Safari, then Add to Home Screen. Open TSN Fleet from your home screen.',
+  samsung: 'Tap the menu ≡ at the bottom right, then Add page to, then Home screen. Open TSN Fleet from your home screen.',
+  'android-menu': 'Tap the browser menu ⋮ at the top right, then Install app or Add to Home screen. Open TSN Fleet from your home screen.'
+};
 function InstallBanner() {
   const [how, setHow] = useState(null);
   const [steps, setSteps] = useState(false);
@@ -250,13 +263,15 @@ function InstallBanner() {
       <Image source={{ uri: '/icon-192.png' }} style={styles.installIcon} accessibilityIgnoresInvertColors />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.installTitle}>Get the TSN Fleet app</Text>
-        {how === 'ios' && steps
-          ? <Text style={styles.installText}>Tap the Share button <Text style={{ fontWeight: '700' }}>⬆︎</Text> in Safari, then <Text style={{ fontWeight: '700' }}>Add to Home Screen</Text>. Open TSN Fleet from your home screen.</Text>
-          : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
+        {how === 'inapp'
+          ? <Text style={styles.installText}>You opened this inside another app. Tap the <Text style={{ fontWeight: '700' }}>⋮</Text> menu and choose <Text style={{ fontWeight: '700' }}>Open in Chrome</Text> (or your browser) to install the app and get job alerts.</Text>
+          : steps && INSTALL_STEPS[how]
+            ? <Text style={styles.installText}>{INSTALL_STEPS[how]}</Text>
+            : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
           {how === 'android'
             ? <Pressable accessibilityRole="button" hitSlop={8} onPress={async () => { haptic(); if (await promptInstall()) setHow(null); }}><Text style={styles.link}>Install</Text></Pressable>
-            : !steps ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { haptic(); setSteps(true); }}><Text style={styles.link}>Show me how</Text></Pressable> : null}
+            : !steps && how !== 'inapp' ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { haptic(); setSteps(true); }}><Text style={styles.link}>Show me how</Text></Pressable> : null}
           <Pressable accessibilityRole="button" hitSlop={8} onPress={close}><Text style={[styles.link, { color: C.mut }]}>Not now</Text></Pressable>
         </View>
       </View>

@@ -7,11 +7,15 @@ import { Btn, H, L, Pill, Eyebrow, SkeletonList, Grid } from '../ui';
 import { LoadRow, Tabs } from '../components/common';
 import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
+import Messages from '../components/Messages';
+import { useUnread } from '../chat';
 
 export default function Client({ profile, Shell }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
   const [loads, setLoads] = useState(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const unread = useUnread();
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg)')
@@ -38,14 +42,15 @@ export default function Client({ profile, Shell }) {
   const toApprove = list.filter((l) => l.status === 'delivered').length;
   return (
     <Shell wide>
-      {open ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {open || chatOpen ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="CLIENT" /><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
       </View>}
       {open ? (
         <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
       ) : (
         <>
-          <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['book', 'Book a truck']]} />
+          {chatOpen ? null : <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['messages', 'Messages', unread || ''], ['book', 'Book a truck']]} />}
+          {tab === 'messages' && <Messages profile={profile} onDetail={setChatOpen} />}
           {tab === 'loads' && (
             <View style={{ gap: 10 }}>
               {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}

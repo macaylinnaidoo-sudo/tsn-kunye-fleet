@@ -8,7 +8,10 @@ import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
+import Manager from './src/roles/Manager';
 import HelpChat from './src/components/HelpChat';
+import { CallLayer } from './src/calls';
+import { useChatFeed } from './src/chat';
 import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
@@ -70,7 +73,7 @@ export default function App() {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
   }
   if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
-  if (['dispatcher', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
+  if (['dispatcher', 'manager', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
     return <Shell><AwaitingApproval profile={profile} onRefresh={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   }
   if (profile.role !== 'admin' && !profile.company_id) {
@@ -83,8 +86,14 @@ export default function App() {
       <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; supabase.auth.signOut(); }} /></Shell>;
   }
   const props = { uid, profile, Shell };
-  const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
-  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
+  const Role = { driver: Driver, dispatcher: Control, manager: Manager, client: Client }[profile.role] ?? Admin;
+  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /><Talk profile={profile} /></HelpRole.Provider></AccountButton.Provider>;
+}
+
+// Message badges and alerts, and incoming calls, while signed in (any screen).
+function Talk({ profile }) {
+  useChatFeed(profile);
+  return <CallLayer profile={profile} />;
 }
 
 // Lets the top bar show an "Account" button once someone is signed in.
@@ -230,6 +239,11 @@ function PullIndicator() {
 
 // "Add to Home Screen" tip for phones using the website in the browser. Hidden for 7 days when closed.
 const INSTALL_KEY = 'tsn-install-hidden';
+const INSTALL_STEPS = {
+  ios: 'Tap the Share button ⬆︎ in Safari, then Add to Home Screen. Open TSN Fleet from your home screen.',
+  samsung: 'Tap the menu ≡ at the bottom right, then Add page to, then Home screen. Open TSN Fleet from your home screen.',
+  'android-menu': 'Tap the browser menu ⋮ at the top right, then Install app or Add to Home screen. Open TSN Fleet from your home screen.'
+};
 function InstallBanner() {
   const [how, setHow] = useState(null);
   const [steps, setSteps] = useState(false);
@@ -250,13 +264,15 @@ function InstallBanner() {
       <Image source={{ uri: '/icon-192.png' }} style={styles.installIcon} accessibilityIgnoresInvertColors />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.installTitle}>Get the TSN Fleet app</Text>
-        {how === 'ios' && steps
-          ? <Text style={styles.installText}>Tap the Share button <Text style={{ fontWeight: '700' }}>⬆︎</Text> in Safari, then <Text style={{ fontWeight: '700' }}>Add to Home Screen</Text>. Open TSN Fleet from your home screen.</Text>
-          : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
+        {how === 'inapp'
+          ? <Text style={styles.installText}>You opened this inside another app. Tap the <Text style={{ fontWeight: '700' }}>⋮</Text> menu and choose <Text style={{ fontWeight: '700' }}>Open in Chrome</Text> (or your browser) to install the app and get job alerts.</Text>
+          : steps && INSTALL_STEPS[how]
+            ? <Text style={styles.installText}>{INSTALL_STEPS[how]}</Text>
+            : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
           {how === 'android'
             ? <Pressable accessibilityRole="button" hitSlop={8} onPress={async () => { haptic(); if (await promptInstall()) setHow(null); }}><Text style={styles.link}>Install</Text></Pressable>
-            : !steps ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { haptic(); setSteps(true); }}><Text style={styles.link}>Show me how</Text></Pressable> : null}
+            : !steps && how !== 'inapp' ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { haptic(); setSteps(true); }}><Text style={styles.link}>Show me how</Text></Pressable> : null}
           <Pressable accessibilityRole="button" hitSlop={8} onPress={close}><Text style={[styles.link, { color: C.mut }]}>Not now</Text></Pressable>
         </View>
       </View>
@@ -303,9 +319,10 @@ const ROLES = [
   ['driver', 'Driver', 'Cell number and password'],
   ['dispatcher', 'Control room', 'Dispatch and live map'],
   ['client', 'Client', 'Book trucks and approve deliveries'],
-  ['admin', 'Admin', 'Users, companies and trucks'],
+  ['manager', 'Admin', 'Your company: profit, reports and staff'],
 ];
-const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
+// TSN Kunye's own platform login (all subscriber companies). Not on the main picker: a small link under it.
+const ROLE_NAME = { ...Object.fromEntries(ROLES.map(([k, n]) => [k, n])), admin: 'TSN Kunye platform' };
 let chosenRole = null;
 
 function Login() {
@@ -332,6 +349,11 @@ function Login() {
           <Text style={styles.cardTitle}>Sign in as {ROLE_NAME[role].toLowerCase()}</Text>
           {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
         </Card>
+      ) : null}
+      {role !== 'admin' ? (
+        <Pressable accessibilityRole="link" onPress={() => pick('admin')} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text style={styles.link}>TSN Kunye staff sign-in</Text>
+        </Pressable>
       ) : null}
       <View style={{ gap: 8, marginTop: 4 }}>
         <L>New here? Transporters get 3 months free. Clients are always free.</L>
@@ -592,12 +614,12 @@ function Account({ profile, email, onClose }) {
       <Section icon="🔔" title="Permissions" summary="Location, camera and notifications on this device">
         <Permissions role={profile.role} noTitle />
       </Section>
-      {profile.role === 'dispatcher' && profile.companies?.id ? (
+      {['dispatcher', 'manager'].includes(profile.role) && profile.companies?.id ? (
         <Section icon="💰" title="Rates" summary="Your standard rate and per-client rates">
           <RateCards company={profile.companies} noTitle />
         </Section>
       ) : null}
-      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? (
+      {['dispatcher', 'manager', 'client'].includes(profile.role) && profile.companies?.id ? (
         <Section icon="🎨" title="Company branding" summary="Your logo and colour in the app">
           <BrandEditor company={profile.companies} own bare />
         </Section>
@@ -627,6 +649,7 @@ function DeleteAccount({ profile, email }) {
   const keeps = {
     driver: 'Trips, vehicle checks and delivery notes you completed stay with your transporter as business records, without your name. Your ID, licence and PrDP copies are deleted.',
     dispatcher: "Your company's loads, trucks, drivers and invoices stay with your company. To close the whole company account, contact us.",
+    manager: "Your company's loads, trucks, drivers, figures and invoices stay with your company. To close the whole company account, contact us.",
     client: "Your company's bookings and approved delivery notes stay with your company. To close the whole company account, contact us.",
     admin: 'Records you created stay in the system without your name.'
   }[profile.role] ?? '';

@@ -40,6 +40,14 @@ Deno.serve(async (req) => {
     await db.from('documents').delete().eq('driver_id', id);
     await db.from('driver_details').delete().eq('driver_id', id);
     await db.from('driver_locations').delete().eq('driver_id', id);
+    // Messages they sent (with their photos and voice notes), their call log, and a driver's own chat
+    // with the control room. Their name is copied onto each message, so the rows go, not just the profile name.
+    const { data: media } = await db.from('chat_messages').select('media_path').eq('sender_id', id).not('media_path', 'is', null);
+    const files = (media ?? []).map((m) => m.media_path).filter(Boolean);
+    if (files.length) await db.storage.from('photos').remove(files);
+    await db.from('chat_messages').delete().eq('sender_id', id);
+    await db.from('calls').delete().eq('caller_id', id);
+    await db.from('chats').delete().eq('driver_id', id);
 
     // 2. Take the name and contact details off the profile that business records still point to.
     await db.from('profiles').update({ full_name: 'Deleted user', phone: null }).eq('id', id);

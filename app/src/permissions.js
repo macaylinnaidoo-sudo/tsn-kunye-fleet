@@ -118,15 +118,22 @@ export function permsFor(role) {
   const notes = {
     driver: 'New jobs and changes from your control room.',
     dispatcher: 'New bookings, driver alerts and breakdowns.',
+    manager: 'New bookings, driver alerts and breakdowns.',
     admin: 'New bookings, driver alerts and breakdowns.',
     client: 'When your truck is on the way and when a delivery note is ready to approve.'
   };
-  const list = [{ key: 'notifications', title: 'Notifications', why: notes[role] ?? notes.client, required: false }];
+  const list = [{ key: 'notifications', title: 'Notifications', why: `${notes[role] ?? notes.client} Also new messages and incoming calls.`, required: false }];
+  const talk = role === 'driver' ? 'your control room' : role === 'client' ? 'the control room' : 'drivers and clients';
   if (role === 'driver') {
     list.unshift(
       { key: 'location', title: 'Location', why: 'Shared with your control room only while you are clocked in and the app is open, so jobs update without phone calls. Without it you tap the arrival buttons yourself.', required: false },
-      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note. Without it you can pick photos you already took.', required: false },
-      { key: 'microphone', title: 'Microphone', why: 'Voice notes to your control room when you report a problem, so you don\'t have to type while on the road.', required: false }
+      { key: 'camera', title: 'Camera', why: 'Photos of the truck check and the signed delivery note, and video calls with your control room. Without it you can pick photos you already took.', required: false },
+      { key: 'microphone', title: 'Microphone', why: 'Voice notes and calls with your control room, so you don\'t have to type while on the road. Only used while you record or are on a call.', required: false }
+    );
+  } else if (role !== 'admin') {
+    list.unshift(
+      { key: 'microphone', title: 'Microphone', why: `Voice notes and calls with ${talk} in Messages. Only used while you record or are on a call.`, required: false },
+      { key: 'camera', title: 'Camera', why: `Video calls with ${talk}, and photos in Messages. Only used while you take a photo or are on a video call.`, required: false }
     );
   }
   return list;

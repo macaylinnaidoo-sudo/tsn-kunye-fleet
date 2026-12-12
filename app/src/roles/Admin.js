@@ -10,8 +10,10 @@ import Fleet from '../components/Fleet';
 import FuelPrices from '../components/FuelPrices';
 import Subscribers from './Subscribers';
 import Signups, { usePendingSignups } from './Signups';
+import CompanyAnalytics from '../components/Analytics';
 
-const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['client', 'Client'], ['admin', 'Admin']];
+// 'manager' is a transporter's own company admin. 'admin' is TSN Kunye staff, with every company.
+const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['manager', 'Company admin'], ['client', 'Client'], ['admin', 'TSN Kunye platform admin']];
 
 export default function Admin({ profile, Shell }) {
   const [tab, setTab] = useState('ops');
@@ -20,7 +22,7 @@ export default function Admin({ profile, Shell }) {
   return (
     <Shell wide>
       {detail && tab === 'ops' ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · ADMIN" /><H>Admin</H><L>Signed in as {profile.full_name || 'admin'}</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · PLATFORM" /><H>Platform admin</H><L>All subscriber companies · signed in as {profile.full_name || 'admin'}</L></View>
       </View>}
       <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} onDetail={setDetail} />}
@@ -89,6 +91,10 @@ function Users() {
   }
 
   const companyKinds = f.role === 'client' ? 'client' : 'transporter';
+  async function setRole(p, role) {
+    setErr('');
+    try { await call({ action: 'set_role', id: p.id, role }); refresh(); } catch (e) { setErr(e.message); }
+  }
   return (
     <View style={{ gap: 12 }}>
       {issued && (
@@ -138,6 +144,8 @@ function Users() {
             <L>{ROLES.find((r) => r[0] === p.role)?.[1]} · {p.companies?.name ?? 'TSN Kunye'}{p.phone ? ` · ${p.phone}` : ''}</L>
           </View>
           {!p.popia_consent_at && <Pill text="Not signed in yet" tone="mut" />}
+          {p.role === 'dispatcher' ? <Btn title="Make company admin" kind="ghost" onPress={() => setRole(p, 'manager')} /> : null}
+          {p.role === 'manager' ? <Btn title="Make control room" kind="ghost" onPress={() => setRole(p, 'dispatcher')} /> : null}
           {smsIds.has(p.id)
             ? <Pill text="Signs in by SMS code" tone="mut" />
             : <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />}
@@ -152,6 +160,7 @@ function Companies({ profile }) {
   const [branding, setBranding] = useState(null);
   const [rates, setRates] = useState(null);
   const [fleet, setFleet] = useState(null);
+  const [figures, setFigures] = useState(null);
   const [trucks, setTrucks] = useState([]);
   const [name, setName] = useState('');
   const [kind, setKind] = useState('transporter');
@@ -213,6 +222,11 @@ function Companies({ profile }) {
               </Pressable>
             )}
             {c.kind === 'transporter' && (
+              <Pressable accessibilityRole="button" onPress={() => setFigures(figures === c.id ? null : c.id)} hitSlop={8}>
+                <Text style={{ color: C.redInk, fontWeight: '600' }}>{figures === c.id ? 'Close' : 'Figures'}</Text>
+              </Pressable>
+            )}
+            {c.kind === 'transporter' && (
               <Pressable accessibilityRole="button" onPress={() => setFleet(fleet === c.id ? null : c.id)} hitSlop={8}>
                 <Text style={{ color: C.redInk, fontWeight: '600' }}>{fleet === c.id ? 'Close' : 'Fleet'}</Text>
               </Pressable>
@@ -221,6 +235,7 @@ function Companies({ profile }) {
           <L>{c.kind === 'transporter' ? 'Transporter' : 'Client'}{c.kind === 'transporter' ? ` · trucks: ${trucks.filter((t) => t.company_id === c.id).map((t) => t.reg).join(', ') || 'none yet'}` : ''}</L>
           {rates === c.id ? <RateCards company={c} /> : null}
           {fleet === c.id ? <Fleet company={c} profile={profile} /> : null}
+          {figures === c.id ? <CompanyAnalytics company={c} /> : null}
           {branding === c.id ? <BrandEditor company={c} onSaved={(d) => setCompanies((all) => all.map((x) => (x.id === d.id ? { ...x, ...d } : x)))} /> : null}
         </Card>
       ))}

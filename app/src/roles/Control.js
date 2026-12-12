@@ -11,6 +11,8 @@ import LoadDetail from '../components/LoadDetail';
 import FleetMap from '../components/FleetMap';
 import Fleet from '../components/Fleet';
 import Customers from '../components/Customers';
+import Messages from '../components/Messages';
+import { useUnread } from '../chat';
 import { DOC_TYPES, daysUntil } from '../components/Documents';
 import { rand } from '../components/RateCards';
 import { ITEMS as CHECK_ITEMS } from '../screens/Check';
@@ -20,7 +22,7 @@ import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
-// Control room: used by dispatchers, and inside the admin view.
+// Control room: used by dispatchers, inside the company admin's view (own company), and inside the platform admin view (all companies).
 export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
@@ -33,7 +35,9 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [expiring, setExpiring] = useState([]);
   const [joined, setJoined] = useState([]);   // own customers who just finished the onboarding form
   const [loaded, setLoaded] = useState(false);
-  const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
+  const [chatOpen, setChatOpen] = useState(false);
+  const unread = useUnread();
+  const myCompany = ['dispatcher', 'manager'].includes(profile.role) ? profile.companies : null;
 
   const refresh = useCallback(async () => {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
@@ -45,7 +49,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
       supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
-    if (profile.role === 'dispatcher') {
+    if (myCompany) {
       supabase.from('customers').select('id, name, onboarded_at').eq('onboarded_seen', false).not('onboarded_at', 'is', null).then(({ data }) => setJoined(data ?? []));
     }
     setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0); setLoaded(true);
@@ -92,7 +96,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
 
   usePullRefresh(refresh);
   // Lets the page hide its title while a load is open, so the load reads as its own screen.
-  useEffect(() => { onDetail?.(!!open); }, [open, onDetail]);
+  useEffect(() => { onDetail?.(!!open || chatOpen); }, [open, chatOpen, onDetail]);
 
   if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
 
@@ -103,16 +107,20 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const alerts = issues.length + faults.length + expiring.length + joined.length;
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {chatOpen ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Stat value={loaded ? today : '–'} label="Loads booked today" tone="red" onPress={() => setTab('loads')} />
         <Stat value={loaded ? moving : '–'} label="Trucks on the road" tone="ok" onPress={() => setTab('map')} />
         <Stat value={loaded ? pods : '–'} label="Waiting for client sign-off" tone="warn" onPress={() => setTab('loads')} />
         <Stat value={loaded ? alerts : '–'} label="Alerts" tone={alerts ? 'bad' : 'mut'} onPress={() => setTab('alerts')} />
-      </View>
-      <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
-        ['loads', 'Loads', loads.length || ''], ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
+      </View>}
+      {chatOpen ? null : <Tabs bottom={bottomTabs} value={tab} onChange={setTab} tabs={[
+        ['loads', 'Loads', loads.length || ''],
+        // Messages are per control room; the admin's all-companies view has none.
+        ...(myCompany ? [['messages', 'Messages', unread || '']] : []),
+        ['map', 'Map', locs.length || ''], ['alerts', 'Alerts', alerts || ''], ['new', 'New load'],
         ...(myCompany ? [['customers', 'Customers'], ['fleet', 'Fleet']] : [])
-      ]} />
+      ]} />}
+      {tab === 'messages' && myCompany && <Messages profile={profile} onDetail={setChatOpen} />}
 
       {tab === 'loads' && (
         <View style={{ gap: 10 }}>

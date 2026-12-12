@@ -32,7 +32,7 @@ async function mailControlRoom(db: any, transporterId: string, customerName: str
   const pass = Deno.env.get('SMTP_PASS');
   if (!pass) return 'skipped (no SMTP_PASS secret)';
   try {
-    const { data: staff } = await db.from('profiles').select('id').eq('company_id', transporterId).eq('role', 'dispatcher');
+    const { data: staff } = await db.from('profiles').select('id').eq('company_id', transporterId).in('role', ['dispatcher', 'manager']);
     const emails: string[] = [];
     for (const s of staff ?? []) {
       const { data } = await db.auth.admin.getUserById(s.id);
@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
 
     if (body.action === 'send') {
       const { data: me } = await db.from('profiles').select('role, company_id, companies!profiles_company_id_fkey(name, status)').eq('id', user.id).single();
-      if (me?.role !== 'dispatcher' || !me.company_id) return json({ error: 'Only a control room can invite its customers' }, 403);
+      if (!['dispatcher', 'manager'].includes(me?.role ?? '') || !me?.company_id) return json({ error: 'Only a control room can invite its customers' }, 403);
       if ((me as any).companies?.status !== 'active') return json({ error: 'Your account is waiting for approval by TSN Kunye.' }, 403);
       // Read through the caller's own access, so only this control room's customers are found.
       const { data: cu } = await userDb.from('customers').select('id, name, contact_name, transporter_id, client_company_id').eq('id', body.customer_id).maybeSingle();

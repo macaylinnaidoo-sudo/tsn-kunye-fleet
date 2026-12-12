@@ -150,6 +150,7 @@ function DriverCard({ d, companyId, isAdmin, docs }) {
             fields={[['pay_per_day', 'Pay per day on the road (R)', 'num', '900'], ['pay_per_km', 'Pay per km (R, optional)', 'num', '0']]} />
           <L>Documents. Each photo is checked automatically: right document, readable, in date and this driver's.</L>
           <Documents companyId={companyId} owner={{ driver_id: d.id }} types={DRIVER_DOCS} isAdmin={isAdmin} onFilled={loadFile} />
+          <DriverLogin d={d} />
           <L>Driver details (filled in from accepted documents, you can correct them)</L>
           <FileEditor table="driver_details" keyCol="driver_id" keyVal={d.id} companyId={companyId} row={file} onSaved={setFile}
             fields={[
@@ -162,6 +163,55 @@ function DriverCard({ d, companyId, isAdmin, docs }) {
         </View>
       )}
     </Card>
+  );
+}
+
+// Reset a driver's password from the control room. The admin-users function only lets a control room
+// reset drivers in its own company; admins can reset any driver. The new password is shown once.
+function DriverLogin({ d }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [issued, setIssued] = useState(null);
+
+  async function reset() {
+    setErr(''); setBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-users', { body: { action: 'reset', id: d.id } });
+    setBusy(false); setAsking(false);
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error ?? msg; } catch {}
+      return setErr(msg);
+    }
+    setIssued(data.password);
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      <L>Login</L>
+      {issued ? (
+        <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ok }}>New password for {d.full_name || 'this driver'}</Text>
+          {d.phone ? <Text style={{ fontSize: 16, color: C.ok }} selectable>Cell number: {d.phone}</Text> : null}
+          <Text style={{ fontSize: 16, color: C.ok }} selectable>Temporary password: {issued}</Text>
+          <Text style={{ fontSize: 14, color: C.ok }}>Shown once. Send it to the driver yourself, privately. They can change it under Account once they are signed in.</Text>
+          <Btn title="Done" kind="secondary" onPress={() => setIssued(null)} />
+        </Card>
+      ) : asking ? (
+        <Card style={{ gap: 10 }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>Give {d.full_name || 'this driver'} a new password?</Text>
+          <L>Their old password stops working straight away. You get a new temporary password to pass on.</L>
+          <Btn title="Yes, reset password" onPress={reset} busy={busy} />
+          <Btn title="Cancel" kind="ghost" onPress={() => setAsking(false)} />
+        </Card>
+      ) : (
+        <>
+          <L>Driver forgot their password? Give them a new one here.</L>
+          <Btn title="Reset password" kind="secondary" onPress={() => { setErr(''); setAsking(true); }} />
+        </>
+      )}
+      <ErrorText text={err} />
+    </View>
   );
 }
 

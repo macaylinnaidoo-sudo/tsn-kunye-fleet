@@ -32,32 +32,49 @@ There are four profiles. On the sign-in page you first pick your profile: Driver
 ## Driver
 - Home: "Clock in" to start a shift. Location sharing runs while clocked in and stops on "Clock out". Allow location for the app, or the control room cannot see you.
 - Daily vehicle check ("Start check"): 8 items (tyres and wheel nuts, brakes and air pressure, lights and indicators, mirrors and windscreen, no oil fuel or air leaks, load straps and chains, fire extinguisher and triangles, licence disc operator card PrDP), each OK or Fault, plus 5 photos of the truck. Then "Submit check". A brakes fault is a stop item: do not drive until the workshop signs it off. Other faults go to the control room as an alert.
-- Jobs: "Open job" shows pickup, drop-off and goods. "Navigate in Waze" opens directions. Arriving and leaving pickup and drop-off are recorded automatically from GPS, and waiting time is counted. Past the free time, extra waiting is recorded for billing. "Loaded, start trip" when loading is done.
+- Jobs: "Open job" shows pickup, drop-off and goods. "Navigate in Waze" or "Navigate in Google Maps" opens directions. Arriving at pickup and drop-off is recorded automatically from GPS when location is on; otherwise tap "I've arrived at pickup" and "I've arrived at drop-off". Waiting time is counted, and past the free time extra waiting is recorded for billing. Tap "Loaded, start trip" when loading is done.
 - "Report an issue": pick Breakdown, Accident, Delay, Load damage, Road closure or Roadblock, add a note and photos, then "Send report". The control room sees it at once. In danger, use "Call 112" first.
-- Proof of delivery ("Capture POD"): photo of the signed delivery note first, then load and seal photos, the name of the person who received it, and the seal number if there is one. "Submit POD". An AI check reads the delivery note and flags missing signatures, stamps, wrong quantities or seal numbers; the client decides.
+- Proof of delivery: at the drop-off tap "Delivered: take proof of delivery". Take the photo of the signed delivery note first (required), then load and seal photos if you can, type who received it ("Received by") and the seal number if there is one, then "Send proof of delivery". An automatic check reads the delivery note and flags missing signatures, stamps, wrong quantities or seal numbers; the client decides. Keep the paper copy for the office.
+- "Message or call control room" on Home opens a chat with your control room: type a message, 📷 sends a photo, 🎤 records a voice note, 📞 voice call, 🎥 video call. When the control room calls, the phone rings while the app is open: tap Answer or Decline.
 - Bad signal: if sending fails, wait for signal and try again, or phone the control room.
 
 ## Control room (dispatcher at a transporter)
-- Top tiles: loads booked today, trucks on the road, PODs awaiting the client, alerts.
-- Tabs: Loads (open loads; tap one to see details, timeline and POD, and to assign a driver and truck, then "Update assignment"; "Cancel load" before pickup), Map (live driver positions; "Open map" for one driver), Alerts (driver issue reports and vehicle check faults with photos; "Open location", "Mark resolved"; plus the daily vehicle checks list), Customers (your own customers who are not on the app: add, edit, archive), New load (book a load for a platform client you already work with, or for one of your own customers, or add a new customer there: pick the customer, find pickup and drop-off addresses, goods, weight, PO number, pickup time, notes for the driver).
-- New trucks, drivers and logins are added by the TSN Kunye admin for now.
+- Top tiles: loads booked today, trucks on the road, deliveries waiting for client sign-off, alerts.
+- Tabs on the bottom bar: Loads (open loads; tap one to see details, timeline, trip cost and proof of delivery; pick a driver and truck and tap "Assign driver", or "Save changes" to swap them; "Cancel load" before pickup), Messages (short name Chats on phones), Map (live driver positions), Alerts (driver issue reports with photos and voice notes, vehicle check faults, documents about to expire, and customers who finished their onboarding form; "Open location", "Mark resolved", "Got it"), New load, Customers and Fleet.
+- Messages tab: chats with each of your drivers and each client you work with (a load together, or an onboarded customer). Everyone in your control room shares these chats. Send text, photos (📷) and voice notes (🎤); 📞 voice call and 🎥 video call. Incoming calls ring on every control room login that has the app open; the first to tap Answer takes it. Calls go phone to phone and are not recorded.
+- New load: pick the customer (or "+ Add own customer"), find the pickup and drop-off addresses with "Find address" and drag the pin to the exact gate, then goods, weight, PO number, pickup time and notes for the driver. The price comes from your rate card, or type an "Agreed price". Tap "Create load".
+- Customers: "Add a customer" and either fill in their details yourself, or choose "Send them a form to fill in": they get an email, fill in their company details, and get a free client account linked to you. You get an alert when they finish. "Send onboarding form" works for existing customers too.
+- Fleet: Drivers ("Add a driver": full name and cell number, then "Create driver login" shows a temporary password once; send it to the driver privately), Trucks ("Add truck" with the registration), and Running costs. Open a driver or truck to upload their documents (licence, PrDP, ID; licence disc, registration certificate, operator card) with "Take photo" or "Choose a photo"; each one is checked automatically.
+- Rates: under Account, Rates set your standard rate per km, minimum charge and per tonne, and special rates per client. Clients see one estimated price when they book you.
 
 ## Client
-- Tabs: "My loads" and "Book a truck".
-- Booking: type the pickup and drop-off (suburb, street or business) and tap "Find address" for each, then goods, weight in tonnes, optional PO number, optional pickup time written like 2026-12-11 08:00, and notes for the driver (gate code, loading bay, PPE).
-- Each load shows its status (Waiting for a driver, Driver assigned, At pickup, On the road, At drop-off, Delivered POD in, Approved, Disputed, Cancelled), a timeline, GPS waiting time, and after delivery the POD photos and the AI check.
-- After delivery: "Approve delivery", or write a note and tap "Dispute" if something is wrong (for example damage or shortage). "Cancel load" works while the load is still waiting for a driver; after that, ask the control room, who can cancel until the driver is on the way.
+- Tabs: "My loads", "Messages" and "Book a truck".
+- Booking: pick the transporter, type the pickup and drop-off (street and number, business or suburb) and tap "Find address" for each, pick the right result, and drag the pin to the exact gate if needed. Then goods, weight in tonnes, optional PO number, optional pickup time, and notes for the driver (gate code, loading bay, PPE). You see the estimated price before you tap "Book truck".
+- Each load shows its status (Waiting for a driver, Driver assigned, At pickup, On the road, At drop-off, Delivered needs sign-off, Approved, Disputed, Cancelled), a timeline, waiting time, and after delivery the proof of delivery photos and the automatic check.
+- Messages tab: chat with the control room of each transporter you work with, send photos and voice notes, and make voice (📞) or video (🎥) calls. You cannot message drivers directly; the control room passes things on.
+- A transporter can also invite you by email with an onboarding form: open the link, check your company details, choose a password and tap "Finish and open my account".
+- After delivery: "Approve delivery", or write what is wrong and tap "Dispute delivery" if something is wrong (for example damage or shortage). "Cancel load" works while the load is still waiting for a driver; after that, ask the control room, who can cancel until the driver is on the way.
 
-## Admin (TSN Kunye)
-- Tabs: Operations (everything the control room sees, across all companies), Users, Companies and trucks.
+## Company admin (a transporter's management, the "Admin" profile on the sign-in page)
+- Sees everything in their own company only. Tabs: Figures, Control room, Reports and Team. "Billing" (top right) shows the plan and invoices.
+- Figures: pick the period (This month, Last month, Last 3 months, This year). Tiles show profit, income, running costs, margin, loads, on time at pickup, waiting over free time and average POD sign-off. "Per truck", "Per client" and "Per driver" show loads, km, income, cost, profit, margin, cost per km and on-time % for each. "Month by month" and "Loads that lost money" are below.
+- Costs per load come from diesel (official monthly price), each truck's fuel use and maintenance per km, driver pay, tolls and other costs. If a truck's fuel use or a driver's pay is not set, the company default is used and a note says so: set them under Control room, Fleet. Loads with no price count as cost only.
+- Reports: spreadsheets (every load with its costs and profit, profit per truck, per client, per driver) open in Excel. "Open management report" and "Open client scorecard" open a page; tap "Save as PDF or print" and choose Save as PDF. The client scorecard is for sending to a client and never shows costs or profit.
+- Control room: everything the control room has (loads, messages, map, alerts, new load, customers, fleet with driver and truck files).
+- Team: "Add a person" for a Control room, Admin or Driver login (email for office staff, cell number for drivers); the temporary password shows once. "Manage" on a person: change their name, "Reset password", "Make admin" or "Make control room", and "Block login" when someone leaves (undo with "Unblock login").
+- On-time means the truck reached pickup no later than 30 minutes after the booked time.
+
+## TSN Kunye platform admin (TSN Kunye staff only, "TSN Kunye staff sign-in" on the sign-in page)
+- Tabs: Ops (everything the control room sees, across all companies), Sign-ups (approve or turn down new companies), Billing, Users, Companies and Diesel.
 - Companies and trucks: add a transporter or client company, then add trucks (registration) to a transporter.
-- Users: "Add a user": pick the profile, full name, and the login (cell number for drivers, email for others), and the company. "Create login" shows a temporary password once: pass it on privately. "Reset password" makes a new temporary password.
+- Companies: "Figures" on a transporter shows its profit and reports, like its company admin sees them.
+- Users: "Make company admin" or "Make control room" switches an office login. "Add a user": pick the profile, full name, and the login (cell number for drivers, email for others), and the company. "Create login" shows a temporary password once: pass it on privately. "Reset password" makes a new temporary password.
 
 ## Privacy
 Personal information is handled under POPIA. Each company only sees its own loads, drivers and photos.`;
 
 function systemPrompt(p: { name: string; role: string; company: string }) {
-  const roleName = { driver: 'Driver', dispatcher: 'Control room', client: 'Client', admin: 'Admin' }[p.role] ?? p.role;
+  const roleName = { driver: 'Driver', dispatcher: 'Control room', manager: 'Company admin', client: 'Client', admin: 'TSN Kunye platform admin' }[p.role] ?? p.role;
   return `You are the help assistant inside the TSN Kunye Fleet app, a South African trucking app for booking loads, tracking trucks and proof of delivery.
 You are talking to ${p.name || 'a user'}, signed in with the ${roleName} profile${p.company ? ` at ${p.company}` : ''}. Answer for that profile first.
 

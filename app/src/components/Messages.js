@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase, uploadPhoto, C, FONT, GLASS, SHADOW } from '../lib';
+import { Icon } from '../icons';
 import { BackLink, Btn, Card, ErrorText, Field, H, L, SkeletonList, EASE, pressedStyle } from '../ui';
 import { go, haptic, useBack, usePullRefresh } from '../native';
 import { Photo } from './common';
@@ -61,7 +62,7 @@ export default function Messages({ profile, onDetail, single, onExit, openWith }
                 {r.last_at ? <Text style={[styles.rowTime, r.unread && { color: C.redInk, fontWeight: '700' }]}>{shortTime(r.last_at)}</Text> : null}
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={styles.rowLast} numberOfLines={1}>{r.last_text ?? SIDE_LABEL[r.side]}</Text>
+                <LastText text={r.last_text ?? SIDE_LABEL[r.side]} />
                 {r.unread ? <Text style={styles.badge}>{r.unread}</Text> : null}
               </View>
             </View>
@@ -192,8 +193,8 @@ export function Conversation({ row, profile, onBack, backTitle = 'Messages', own
           </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-            <IconBtn label="Send a photo" icon="📷" onPress={sendPhoto} disabled={busy} />
-            {voiceSupported ? <IconBtn label="Record a voice note" icon="🎤" onPress={() => setRecording(true)} disabled={busy} /> : null}
+            <IconBtn label="Send a photo" icon="camera" onPress={sendPhoto} disabled={busy} />
+            {voiceSupported ? <IconBtn label="Record a voice note" icon="mic" onPress={() => setRecording(true)} disabled={busy} /> : null}
             <TextInput value={text} onChangeText={setText} placeholder="Message" placeholderTextColor={C.ph} accessibilityLabel="Message"
               style={styles.input} maxLength={4000} multiline
               onKeyPress={(e) => { if (WEB && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) { e.preventDefault?.(); sendText(); } }} />
@@ -218,14 +219,14 @@ export function Conversation({ row, profile, onBack, backTitle = 'Messages', own
         </View>
         {callsSupported ? (
           <>
-            <IconBtn label={`Voice call ${row.name}`} icon="📞" onPress={() => call(false)} disabled={!chatId} />
-            <IconBtn label={`Video call ${row.name}`} icon="🎥" onPress={() => call(true)} disabled={!chatId} />
+            <IconBtn label={`Voice call ${row.name}`} icon="phone" onPress={() => call(false)} disabled={!chatId} />
+            <IconBtn label={`Video call ${row.name}`} icon="video" onPress={() => call(true)} disabled={!chatId} />
           </>
-        ) : <IconBtn label={`Call ${row.name}`} icon="📞" onPress={() => startCall({})} />}
+        ) : <IconBtn label={`Call ${row.name}`} icon="phone" onPress={() => startCall({})} />}
       </View>
 
       {msgs === null ? <SkeletonList rows={4} /> : null}
-      {msgs !== null && !msgs.length ? <L>No messages yet. Say hello, send a photo, or tap 📞 to call.</L> : null}
+      {msgs !== null && !msgs.length ? <L>No messages yet. Say hello, send a photo, or tap the phone button to call.</L> : null}
       <View style={{ gap: 6 }}>
         {(msgs ?? []).map((m, i) => {
           const prev = msgs[i - 1];
@@ -238,7 +239,10 @@ export function Conversation({ row, profile, onBack, backTitle = 'Messages', own
             <View key={m.id} style={{ gap: 6 }}>
               {showDay ? <Text style={styles.day}>{day}</Text> : null}
               {m.kind === 'call' ? (
-                <Text style={styles.callLine}>{m.sender_id === profile.id ? '↗' : '↙'} {m.body} · {hhmm(m.created_at)}</Text>
+                <View style={styles.callRow}>
+                  <Icon name={m.sender_id === profile.id ? 'callOut' : 'callIn'} size={15} color={C.mut} weight={2} />
+                  <Text style={styles.callLine}>{m.body} · {hhmm(m.created_at)}</Text>
+                </View>
               ) : (
                 <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
                   {showName ? <Text style={styles.sender}>{m.sender_name}</Text> : null}
@@ -262,8 +266,22 @@ function IconBtn({ label, icon, onPress, disabled }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { haptic(); onPress(); }} disabled={disabled} hitSlop={4}
       style={({ pressed }) => [styles.icon, disabled && { opacity: 0.4 }, EASE, pressedStyle(pressed, 0.9)]}>
-      <Text style={{ fontSize: 20 }}>{icon}</Text>
+      <Icon name={icon} size={22} color={C.redInk} weight={1.9} />
     </Pressable>
+  );
+}
+
+// Chat list preview. The database writes photo and voice previews with a leading emoji (messages_and_calls migration);
+// show our own icon in its place so the list matches the rest of the app.
+const PREVIEW_ICON = [['\u{1F4F7}', 'photo'], ['\u{1F3A4}', 'mic']];
+function LastText({ text }) {
+  const hit = PREVIEW_ICON.find(([e]) => String(text).startsWith(e));
+  const body = hit ? String(text).slice(hit[0].length).replace(/^\uFE0F?\s*/, '') : text;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 }}>
+      {hit ? <Icon name={hit[1]} size={16} color={C.mut} weight={2} /> : null}
+      <Text style={styles.rowLast} numberOfLines={1}>{body}</Text>
+    </View>
   );
 }
 
@@ -288,7 +306,8 @@ const styles = StyleSheet.create({
   rowLast: { flex: 1, fontSize: 15, color: C.mut, fontFamily: FONT },
   badge: { minWidth: 22, height: 22, lineHeight: 22, borderRadius: 11, paddingHorizontal: 6, overflow: 'hidden', textAlign: 'center', fontSize: 12, fontWeight: '700', color: C.onRed, backgroundColor: C.red, fontFamily: FONT },
   day: { alignSelf: 'center', fontSize: 13, color: C.mut, fontFamily: FONT, backgroundColor: C.fill, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, overflow: 'hidden', marginTop: 6 },
-  callLine: { alignSelf: 'center', fontSize: 14, color: C.mut, fontFamily: FONT, paddingVertical: 2 },
+  callRow: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  callLine: { fontSize: 14, color: C.mut, fontFamily: FONT },
   bubble: { maxWidth: '84%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: C.red, borderBottomRightRadius: 5 },
   theirs: { alignSelf: 'flex-start', backgroundColor: C.white, borderBottomLeftRadius: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },

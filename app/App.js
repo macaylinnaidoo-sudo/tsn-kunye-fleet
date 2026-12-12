@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
+import { Icon } from './src/icons';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills, EASE, pressedStyle, useLayout, Section } from './src/ui';
 import { go, haptic, useBack, setScroller, pullRefresh, installState, promptInstall } from './src/native';
 import Driver from './src/roles/Driver';
@@ -129,7 +130,7 @@ export function Shell({ children, wide }) {
         {children}
         {openAccount ? (
           <View style={{ gap: 6, marginTop: 12 }}>
-            <Text style={styles.foot}>🔒 Your data is private and protected under POPIA.</Text>
+            <SecureNote>Your data is private and protected under POPIA.</SecureNote>
             <LegalLinks />
           </View>
         ) : null}
@@ -239,10 +240,19 @@ function PullIndicator() {
 // "Add to Home Screen" tip for phones using the website in the browser. Hidden for 7 days when closed.
 const INSTALL_KEY = 'tsn-install-hidden';
 const INSTALL_STEPS = {
-  ios: 'Tap the Share button ⬆︎ in Safari, then Add to Home Screen. Open TSN Fleet from your home screen.',
-  samsung: 'Tap the menu ≡ at the bottom right, then Add page to, then Home screen. Open TSN Fleet from your home screen.',
-  'android-menu': 'Tap the browser menu ⋮ at the top right, then Install app or Add to Home screen. Open TSN Fleet from your home screen.'
+  ios: ['Tap the Share button ', 'share', ' in Safari, then Add to Home Screen. Open TSN Fleet from your home screen.'],
+  samsung: ['Tap the menu ', 'menu', ' at the bottom right, then Add page to, then Home screen. Open TSN Fleet from your home screen.'],
+  'android-menu': ['Tap the browser menu ', 'more', ' at the top right, then Install app or Add to Home screen. Open TSN Fleet from your home screen.']
 };
+// Steps text with the browser's own button drawn inline, so people know what to look for.
+function StepText({ parts }) {
+  const [before, icon, after] = parts;
+  return <Text style={styles.installText}>{before}<Icon name={icon} size={17} color={C.ink} weight={2} style={{ verticalAlign: 'text-bottom' }} />{after}</Text>;
+}
+// Small lock and a privacy line, under sign-in forms and screens.
+function SecureNote({ children }) {
+  return <Text style={styles.foot}><Icon name="lock" size={13} color={C.mut} weight={2.2} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />{children}</Text>;
+}
 function InstallBanner() {
   const [how, setHow] = useState(null);
   const [steps, setSteps] = useState(false);
@@ -264,9 +274,9 @@ function InstallBanner() {
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.installTitle}>Get the TSN Fleet app</Text>
         {how === 'inapp'
-          ? <Text style={styles.installText}>You opened this inside another app. Tap the <Text style={{ fontWeight: '700' }}>⋮</Text> menu and choose <Text style={{ fontWeight: '700' }}>Open in Chrome</Text> (or your browser) to install the app and get job alerts.</Text>
+          ? <Text style={styles.installText}>You opened this inside another app. Tap the <Icon name="more" size={17} color={C.ink} weight={2} style={{ verticalAlign: 'text-bottom' }} /> menu and choose <Text style={{ fontWeight: '700' }}>Open in Chrome</Text> (or your browser) to install the app and get job alerts.</Text>
           : steps && INSTALL_STEPS[how]
-            ? <Text style={styles.installText}>{INSTALL_STEPS[how]}</Text>
+            ? <StepText parts={INSTALL_STEPS[how]} />
             : <Text style={styles.installText}>Full screen, opens faster and gets job alerts. Free, no app store needed.</Text>}
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
           {how === 'android'
@@ -360,7 +370,7 @@ function Login() {
 function Footer() {
   return (
     <View style={{ gap: 4, marginTop: 8 }}>
-      <Text style={styles.foot}>🔒 Secure, encrypted sign-in. Your data is handled under POPIA.</Text>
+      <SecureNote>Secure, encrypted sign-in. Your data is handled under POPIA.</SecureNote>
       <Text style={styles.foot}>Trouble signing in? Ask your control room or your TSN Kunye contact.</Text>
       <LegalLinks />
     </View>
@@ -596,7 +606,7 @@ function Account({ profile, email, onClose }) {
         <Text style={styles.k}>Profile</Text><Text style={styles.v}>{ROLE_NAME[profile.role] ?? profile.role}</Text>
         {profile.companies?.name ? <><Text style={styles.k}>Company</Text><Text style={styles.v}>{profile.companies.name}</Text></> : null}
       </Card>
-      <Section icon="🔑" title="Change password" summary="Pick a new password for this login">
+      <Section icon="key" title="Change password" summary="Pick a new password for this login">
         <PasswordField label="Current password" value={current} onChangeText={setCurrent} autoComplete="current-password"
           textContentType="password" returnKeyType="next" onSubmitEditing={() => newRef.current?.focus()} blurOnSubmit={false} />
         <NewPasswordFields first={newRef} pw1={pw1} setPw1={setPw1} pw2={pw2} setPw2={setPw2} confirm={confirm} onSubmit={change} rules={rules} />
@@ -604,20 +614,20 @@ function Account({ profile, email, onClose }) {
         <Notice text={ok} />
         <Btn title="Change password" onPress={change} busy={busy} />
       </Section>
-      <Section icon="🔔" title="Permissions" summary="Location, camera and notifications on this device">
+      <Section icon="bell" title="Permissions" summary="Location, camera and notifications on this device">
         <Permissions role={profile.role} noTitle />
       </Section>
       {profile.role === 'dispatcher' && profile.companies?.id ? (
-        <Section icon="💰" title="Rates" summary="Your standard rate and per-client rates">
+        <Section icon="rates" title="Rates" summary="Your standard rate and per-client rates">
           <RateCards company={profile.companies} noTitle />
         </Section>
       ) : null}
       {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? (
-        <Section icon="🎨" title="Company branding" summary="Your logo and colour in the app">
+        <Section icon="palette" title="Company branding" summary="Your logo and colour in the app">
           <BrandEditor company={profile.companies} own bare />
         </Section>
       ) : null}
-      <Section icon="🛡️" title="Privacy and your data" summary="Your consent, a copy of your data, delete your account">
+      <Section icon="shield" title="Privacy and your data" summary="Your consent, a copy of your data, delete your account">
         <L>{`You agreed to how we use your information on ${new Date(profile.popia_consent_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })}. To get a copy of your data, or to withdraw consent, email ${SUPPORT_EMAIL}.`}</L>
         <LegalLinks />
         <DeleteAccount profile={profile} email={email} />

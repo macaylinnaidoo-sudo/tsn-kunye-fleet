@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase, C, FONT, GLASS, SHADOW } from '../lib';
+import { Icon } from '../icons';
 import { EASE, pressedStyle } from '../ui';
 import { haptic } from '../native';
 
@@ -66,7 +67,7 @@ export default function HelpChat({ role, desktop }) {
           <Pressable accessibilityRole="button" onPress={() => setMsgs([])} hitSlop={8}><Text style={styles.link}>Clear</Text></Pressable>
         ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Close help chat" onPress={() => setOpen(false)} hitSlop={8} style={styles.close}>
-          <Text style={styles.closeText}>×</Text>
+          <Icon name="close" size={18} color={C.ink} weight={2.2} />
         </Pressable>
       </View>
 
@@ -116,7 +117,6 @@ const styles = StyleSheet.create({
   sub: { color: C.mut, fontSize: 13, fontFamily: FONT },
   link: { color: C.redInk, fontSize: 14, fontWeight: '600', fontFamily: FONT },
   close: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' },
-  closeText: { color: C.ink, fontSize: 20, lineHeight: 22, fontFamily: FONT },
   chip: { borderWidth: 1, borderColor: C.line, backgroundColor: C.fill, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
   chipText: { color: C.ink, fontSize: 15, fontFamily: FONT },
   bubble: { maxWidth: '88%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9 },

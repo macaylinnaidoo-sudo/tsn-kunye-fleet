@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, FONT, SITE_URL, toE164, isValidPhone, passwordRules, authMessage, callFn } from '../lib';
+import { Icon } from '../icons';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pills } from '../ui';
 import { LegalLink, TERMS_VERSION, LEGAL_CONTACT } from './Legal';
 
@@ -15,7 +16,7 @@ function Tick({ on, onPress, children }) {
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} hitSlop={6}
       style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
       <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: on ? C.red : C.line, backgroundColor: on ? C.red : 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-        {on ? <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text> : null}
+        {on ? <Icon name="check" size={18} color="#fff" weight={2.8} /> : null}
       </View>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>{children}</View>
     </Pressable>

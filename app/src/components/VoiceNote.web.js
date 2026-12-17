@@ -60,7 +60,10 @@ export function VoiceRecorder({ value, onChange }) {
   if (rec) {
     return (
       <View style={{ gap: 8 }}>
-        <Text accessibilityLiveRegion="polite" style={{ fontSize: 17, fontWeight: '700', color: C.bad, fontFamily: FONT }}>● Recording {mmss(secs)} (max 2 minutes)</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.bad }} />
+          <Text accessibilityLiveRegion="polite" style={{ fontSize: 17, fontWeight: '700', color: C.bad, fontFamily: FONT }}>Recording {mmss(secs)} (max 2 minutes)</Text>
+        </View>
         <Btn title="Stop recording" kind="danger" onPress={stop} />
       </View>
     );

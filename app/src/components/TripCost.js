@@ -48,7 +48,7 @@ export default function TripCost({ loadId, refreshKey }) {
   if (!c) return err ? <ErrorText text={err} /> : null;
   const tone = c.margin == null ? C.mut : c.margin < 0 ? C.bad : (c.margin_pct ?? 0) < 10 ? C.warn : C.ok;
   return (
-    <Section icon="🧮" title="Trip cost and margin" summary={c.margin != null ? `Margin ${rand(c.margin)}${c.margin_pct != null ? ` (${c.margin_pct}%)` : ''} · cost ${rand(c.total)}` : `Cost ${rand(c.total)}`}>
+    <Section icon="calculator" title="Trip cost and margin" summary={c.margin != null ? `Margin ${rand(c.margin)}${c.margin_pct != null ? ` (${c.margin_pct}%)` : ''} · cost ${rand(c.total)}` : `Cost ${rand(c.total)}`}>
       <L>Only your team sees this.</L>
       <Line label={`Diesel: ${c.litres} L at ${rand(c.diesel_price)}/L${c.diesel_label ? ` (${c.diesel_label})` : ''}`} value={rand(c.fuel)} />
       <Line label={`Maintenance and tyres: ${km(c.driven_km)} at ${rand(c.maint_per_km)}/km`} value={rand(c.maintenance)} />

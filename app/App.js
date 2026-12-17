@@ -9,6 +9,8 @@ import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
 import HelpChat from './src/components/HelpChat';
+import { CallLayer } from './src/calls';
+import { useChatFeed } from './src/chat';
 import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
@@ -84,7 +86,13 @@ export default function App() {
   }
   const props = { uid, profile, Shell };
   const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
-  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /></HelpRole.Provider></AccountButton.Provider>;
+  return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /><Talk profile={profile} /></HelpRole.Provider></AccountButton.Provider>;
+}
+
+// Message badges and alerts, and incoming calls, while signed in (any screen).
+function Talk({ profile }) {
+  useChatFeed(profile);
+  return <CallLayer profile={profile} />;
 }
 
 // Lets the top bar show an "Account" button once someone is signed in.

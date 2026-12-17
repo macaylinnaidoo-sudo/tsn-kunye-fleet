@@ -22,7 +22,7 @@ import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
-// Control room: used by dispatchers, and inside the admin view.
+// Control room: used by dispatchers, inside the company admin's view (own company), and inside the platform admin view (all companies).
 export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
@@ -37,7 +37,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [loaded, setLoaded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const unread = useUnread();
-  const myCompany = profile.role === 'dispatcher' ? profile.companies : null;
+  const myCompany = ['dispatcher', 'manager'].includes(profile.role) ? profile.companies : null;
 
   const refresh = useCallback(async () => {
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
@@ -49,7 +49,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       supabase.from('vehicle_checks').select('*, profiles(full_name), trucks(reg)').gte('created_at', since).order('created_at', { ascending: false }),
       supabase.from('loads').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
     ]);
-    if (profile.role === 'dispatcher') {
+    if (myCompany) {
       supabase.from('customers').select('id, name, onboarded_at').eq('onboarded_seen', false).not('onboarded_at', 'is', null).then(({ data }) => setJoined(data ?? []));
     }
     setLoads(l ?? []); setLocs(d ?? []); setIssues(i ?? []); setChecks(c ?? []); setToday(t ?? 0); setLoaded(true);

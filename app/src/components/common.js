@@ -33,7 +33,7 @@ function BottomTabs(props) {
 
 const WEB = Platform.OS === 'web';
 // Short names so up to six tabs fit on a phone.
-const SHORT = { Messages: 'Chats', 'New load': 'New', 'Book a truck': 'Book', Operations: 'Ops', Subscribers: 'Billing', Companies: 'Companies', Customers: 'Customers' };
+const SHORT = { 'Control room': 'Control', Messages: 'Chats', 'New load': 'New', 'Book a truck': 'Book', Operations: 'Ops', Subscribers: 'Billing', Companies: 'Companies', Customers: 'Customers' };
 
 function BottomBar({ tabs, value, onChange }) {
   const pick = (k) => {
@@ -108,6 +108,9 @@ const ICONS = {
   customers: ['C9 8.5 3.2', 'M3 19.5c.8-3.3 3.2-5.2 6-5.2s5.2 1.9 6 5.2', 'C17 9.5 2.4', 'M17 14.4c2 .3 3.4 1.8 4 4.4'],
   fleet: ['M8.5 3.5h7v3h-7z', 'M6 5h12v16H6z', 'M9 11h6M9 15h4'],
   ops: ['M3 12.5h4l2.6-6.5 4.4 13 2.6-6.5H21'],
+  figures: ['M4 20.5h16', 'M6.5 17V11', 'M11 17V6.5', 'M15.5 17v-4', 'M20 17V8.5'],
+  reports: ['M6 3h8.5L19 7.5V21H6z', 'M14 3v5h5', 'M9 12.5h7M9 16h7'],
+  team: ['C9 8.5 3.2', 'M3 19.5c.8-3.3 3.2-5.2 6-5.2s5.2 1.9 6 5.2', 'C17 9.5 2.4', 'M17 14.4c2 .3 3.4 1.8 4 4.4'],
   signups: ['C10 8 3.5', 'M3 20c1-3.6 3.7-5.6 7-5.6s6 2 7 5.6', 'M19.5 7.5v6M16.5 10.5h6'],
   subs: ['M3 6h18v12H3z', 'M3 10h18', 'M6.5 14.5h4'],
   users: ['C12 8 4', 'M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6'],

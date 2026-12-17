@@ -8,6 +8,7 @@ import Driver from './src/roles/Driver';
 import Control from './src/roles/Control';
 import Client from './src/roles/Client';
 import Admin from './src/roles/Admin';
+import Manager from './src/roles/Manager';
 import HelpChat from './src/components/HelpChat';
 import { CallLayer } from './src/calls';
 import { useChatFeed } from './src/chat';
@@ -72,7 +73,7 @@ export default function App() {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
   }
   if (permsDone === false) return <Shell><Permissions role={profile.role} onboarding onDone={() => setPermsDone(true)} /></Shell>;
-  if (['dispatcher', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
+  if (['dispatcher', 'manager', 'client'].includes(profile.role) && profile.companies && profile.companies.status !== 'active') {
     return <Shell><AwaitingApproval profile={profile} onRefresh={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   }
   if (profile.role !== 'admin' && !profile.company_id) {
@@ -85,7 +86,7 @@ export default function App() {
       <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; supabase.auth.signOut(); }} /></Shell>;
   }
   const props = { uid, profile, Shell };
-  const Role = { driver: Driver, dispatcher: Control, client: Client }[profile.role] ?? Admin;
+  const Role = { driver: Driver, dispatcher: Control, manager: Manager, client: Client }[profile.role] ?? Admin;
   return <AccountButton.Provider value={() => go(() => setAccount(true), 'forward')}><HelpRole.Provider value={profile.role}><Role {...props} /><Talk profile={profile} /></HelpRole.Provider></AccountButton.Provider>;
 }
 
@@ -318,9 +319,10 @@ const ROLES = [
   ['driver', 'Driver', 'Cell number and password'],
   ['dispatcher', 'Control room', 'Dispatch and live map'],
   ['client', 'Client', 'Book trucks and approve deliveries'],
-  ['admin', 'Admin', 'Users, companies and trucks'],
+  ['manager', 'Admin', 'Your company: profit, reports and staff'],
 ];
-const ROLE_NAME = Object.fromEntries(ROLES.map(([k, n]) => [k, n]));
+// TSN Kunye's own platform login (all subscriber companies). Not on the main picker: a small link under it.
+const ROLE_NAME = { ...Object.fromEntries(ROLES.map(([k, n]) => [k, n])), admin: 'TSN Kunye platform' };
 let chosenRole = null;
 
 function Login() {
@@ -347,6 +349,11 @@ function Login() {
           <Text style={styles.cardTitle}>Sign in as {ROLE_NAME[role].toLowerCase()}</Text>
           {role === 'driver' ? (DRIVER_LOGIN === 'sms' ? <PhoneLogin /> : <PhonePasswordLogin />) : <EmailLogin onForgot={setForgot} />}
         </Card>
+      ) : null}
+      {role !== 'admin' ? (
+        <Pressable accessibilityRole="link" onPress={() => pick('admin')} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text style={styles.link}>TSN Kunye staff sign-in</Text>
+        </Pressable>
       ) : null}
       <View style={{ gap: 8, marginTop: 4 }}>
         <L>New here? Transporters get 3 months free. Clients are always free.</L>
@@ -607,12 +614,12 @@ function Account({ profile, email, onClose }) {
       <Section icon="🔔" title="Permissions" summary="Location, camera and notifications on this device">
         <Permissions role={profile.role} noTitle />
       </Section>
-      {profile.role === 'dispatcher' && profile.companies?.id ? (
+      {['dispatcher', 'manager'].includes(profile.role) && profile.companies?.id ? (
         <Section icon="💰" title="Rates" summary="Your standard rate and per-client rates">
           <RateCards company={profile.companies} noTitle />
         </Section>
       ) : null}
-      {['dispatcher', 'client'].includes(profile.role) && profile.companies?.id ? (
+      {['dispatcher', 'manager', 'client'].includes(profile.role) && profile.companies?.id ? (
         <Section icon="🎨" title="Company branding" summary="Your logo and colour in the app">
           <BrandEditor company={profile.companies} own bare />
         </Section>
@@ -642,6 +649,7 @@ function DeleteAccount({ profile, email }) {
   const keeps = {
     driver: 'Trips, vehicle checks and delivery notes you completed stay with your transporter as business records, without your name. Your ID, licence and PrDP copies are deleted.',
     dispatcher: "Your company's loads, trucks, drivers and invoices stay with your company. To close the whole company account, contact us.",
+    manager: "Your company's loads, trucks, drivers, figures and invoices stay with your company. To close the whole company account, contact us.",
     client: "Your company's bookings and approved delivery notes stay with your company. To close the whole company account, contact us.",
     admin: 'Records you created stay in the system without your name.'
   }[profile.role] ?? '';

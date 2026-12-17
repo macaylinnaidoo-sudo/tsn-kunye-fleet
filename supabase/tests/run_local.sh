@@ -7,3 +7,4 @@ for f in supabase/migrations/*.sql; do psql -h /tmp/pg -U postgres -d fleet -q -
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/public_signup_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS" 
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/customer_invite_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/messages_calls_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"
+psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/company_admin_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"

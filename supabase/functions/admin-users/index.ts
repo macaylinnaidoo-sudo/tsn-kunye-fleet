@@ -1,4 +1,7 @@
-// Admin user management: only a signed-in admin can create users or reset passwords.
+// User management.
+//  * TSN Kunye platform admin (role 'admin'): any login in any company.
+//  * Company admin (role 'manager'): the people of its own company (control room, company admins, drivers).
+//  * Control room (role 'dispatcher'): adds its own drivers and resets their passwords.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
@@ -9,7 +12,8 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const ROLES = ['admin', 'dispatcher', 'driver', 'client'];
+const ROLES = ['admin', 'manager', 'dispatcher', 'driver', 'client'];
+const COMPANY_ROLES = ['manager', 'dispatcher', 'driver'];
 
 // South African numbers to +27 format (082 123 4567 becomes +27821234567). Same rules as app/src/lib.js.
 function toE164(raw: unknown): string {
@@ -55,6 +59,29 @@ Deno.serve(async (req) => {
         const { data: target } = await db.from('profiles').select('role, company_id').eq('id', body.id).maybeSingle();
         if (target?.role !== 'driver' || target.company_id !== me.company_id) return json({ error: 'You can only reset your own drivers' }, 403);
       } else return json({ error: 'Only an admin can do that' }, 403);
+    } else if (me?.role === 'manager' && me.company_id) {
+      // A company admin manages the people of its own transporter company, never anyone else.
+      const { data: co } = await db.from('companies').select('status, kind').eq('id', me.company_id).single();
+      if (co?.kind !== 'transporter') return json({ error: 'Only a transporter company has a company admin' }, 403);
+      if (co?.status !== 'active') return json({ error: 'Your account is waiting for approval by TSN Kunye. You can add people once it is approved.' }, 403);
+      if (body.action === 'create') {
+        if (!COMPANY_ROLES.includes(String(body.role))) return json({ error: 'You can add control room, company admin and driver logins' }, 403);
+        body.company_id = me.company_id;
+        if (body.role === 'driver') body.email = '';
+      } else if (['reset', 'disable', 'update', 'set_role'].includes(body.action)) {
+        const { data: target } = await db.from('profiles').select('role, company_id').eq('id', body.id).maybeSingle();
+        if (!target || target.company_id !== me.company_id || !COMPANY_ROLES.includes(target.role)) {
+          return json({ error: 'You can only manage people in your own company' }, 403);
+        }
+        if (body.id === user.id && ['disable', 'set_role'].includes(body.action)) return json({ error: 'You cannot change your own access. Ask another company admin.' }, 403);
+        if (body.action === 'set_role') {
+          if (!['manager', 'dispatcher'].includes(String(body.role)) || target.role === 'driver') {
+            return json({ error: 'Office logins can be control room or company admin. Drivers stay drivers.' }, 400);
+          }
+        }
+      } else if (body.action === 'login_states') {
+        body.company_id = me.company_id;
+      } else return json({ error: 'Only TSN Kunye can do that' }, 403);
     } else if (me?.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
 
     if (body.action === 'create') {
@@ -65,6 +92,10 @@ Deno.serve(async (req) => {
       if (!ROLES.includes(role)) return json({ error: 'Unknown role' }, 400);
       if (!full_name) return json({ error: 'Enter their name' }, 400);
       if (role !== 'admin' && !body.company_id) return json({ error: 'Choose a company' }, 400);
+      if (role === 'manager' && body.company_id) {
+        const { data: c } = await db.from('companies').select('kind').eq('id', body.company_id).single();
+        if (c?.kind !== 'transporter') return json({ error: 'A company admin belongs to a transporter company' }, 400);
+      }
 
       // Drivers sign in with their cell number and an SMS code, so they need no email or password.
       if (role === 'driver' && !email) {
@@ -118,6 +149,46 @@ Deno.serve(async (req) => {
         if (data.users.length < 1000) break;
       }
       return json({ sms });
+    }
+
+    // Change a person's name (and, for office logins, cell number). A driver's cell number is their login, so it stays.
+    if (body.action === 'update') {
+      const full_name = String(body.full_name ?? '').trim();
+      if (full_name.length < 2) return json({ error: 'Enter their full name' }, 400);
+      const { data: target } = await db.from('profiles').select('role').eq('id', body.id).maybeSingle();
+      if (!target) return json({ error: 'Person not found' }, 404);
+      const rec: Record<string, unknown> = { full_name };
+      if (target.role !== 'driver' && body.phone !== undefined) {
+        const phone = toE164(body.phone);
+        if (phone && !isValidPhone(phone)) return json({ error: 'Enter a valid cell number' }, 400);
+        rec.phone = phone || null;
+      }
+      const { error } = await db.from('profiles').update(rec).eq('id', body.id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+
+    // Office logins switch between control room and company admin.
+    if (body.action === 'set_role') {
+      const role = String(body.role ?? '');
+      if (!ROLES.includes(role) || role === 'pending') return json({ error: 'Unknown role' }, 400);
+      const { error } = await db.from('profiles').update({ role }).eq('id', body.id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+
+    // Which logins of a company are blocked (a company admin sees only its own company).
+    if (body.action === 'login_states') {
+      let q = db.from('profiles').select('id');
+      if (body.company_id) q = q.eq('company_id', body.company_id);
+      const { data: people } = await q.limit(500);
+      const blocked: string[] = [];
+      for (const p of people ?? []) {
+        const { data } = await db.auth.admin.getUserById(p.id);
+        const until = (data?.user as { banned_until?: string } | undefined)?.banned_until;
+        if (until && new Date(until) > new Date()) blocked.push(p.id);
+      }
+      return json({ blocked });
     }
 
     if (body.action === 'disable') {

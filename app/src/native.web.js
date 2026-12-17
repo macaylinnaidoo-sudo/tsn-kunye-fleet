@@ -142,6 +142,13 @@ export function installState() {
   if (!phone) return null;
   if (deferred) return 'android';
   if (IOS) return 'ios';
+  const ua = navigator.userAgent;
+  // Opened from a link in WhatsApp, Facebook or Instagram: their built-in browser can't install the app
+  // or show alerts, so tell the person to open the page in their normal browser.
+  if (/Android/.test(ua) && (/; wv\)|FBAN|FBAV|Instagram|WhatsApp/.test(ua))) return 'inapp';
+  // Android browsers that don't offer the install dialog (yet): Samsung Internet, Firefox, or Chrome
+  // before it decides the site is installable. Show the menu steps instead.
+  if (/Android/.test(ua)) return /SamsungBrowser/.test(ua) ? 'samsung' : 'android-menu';
   return null;
 }
 export async function promptInstall() {

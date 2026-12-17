@@ -7,6 +7,8 @@ import { decode } from 'base64-arraybuffer';
 import { supabase, C, FONT } from '../lib';
 import { Btn, ErrorText, Pill } from '../ui';
 import { takePhoto } from '../screens/Check';
+import { shrinkPhoto } from '../photo';
+import { withTimeout } from '../permissions';
 
 export const DOC_TYPES = {
   id_document: 'ID book or smart ID card',
@@ -42,7 +44,7 @@ export function docState(latest) {
 
 async function pickFile() {
   const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, base64: true, mediaTypes: ['images'] });
-  return r.canceled ? null : r.assets[0];
+  return r.canceled ? null : shrinkPhoto(r.assets[0]);
 }
 
 function DocPreview({ path }) {
@@ -76,8 +78,8 @@ function DocRow({ type, latest, owner, companyId, onChanged, isAdmin }) {
       const { data: doc, error } = await supabase.from('documents').insert({ company_id: companyId, ...owner, doc_type: type, path }).select().single();
       if (error) throw error;
       onChanged();
-      const { error: fnErr } = await supabase.functions.invoke('doc-check', { body: { document_id: doc.id } });
-      if (fnErr) setErr('The automatic check did not run. Tap Check again in a minute.');
+      const { error: fnErr } = await withTimeout(supabase.functions.invoke('doc-check', { body: { document_id: doc.id } }), 60000, { error: 'timeout' });
+      if (fnErr) setErr('The photo is saved, but the automatic check did not finish. Tap Check again in a minute.');
       setOpen(true);
     } catch (e) {
       setErr('Could not upload. ' + (e.message ?? e));
@@ -88,7 +90,7 @@ function DocRow({ type, latest, owner, companyId, onChanged, isAdmin }) {
 
   async function recheck() {
     setBusy(true); setErr('');
-    const { error } = await supabase.functions.invoke('doc-check', { body: { document_id: latest.id } });
+    const { error } = await withTimeout(supabase.functions.invoke('doc-check', { body: { document_id: latest.id } }), 60000, { error: 'timeout' });
     if (error) setErr('The automatic check did not run. Try again in a minute.');
     setBusy(false); onChanged();
   }

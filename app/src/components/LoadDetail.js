@@ -84,9 +84,11 @@ export default function LoadDetail({ id, profile, onBack }) {
   async function decide(decision) {
     if (decision === 'disputed' && !note.trim()) return setErr('Say what is wrong so the transporter can respond.');
     setBusy(true); setErr('');
-    await supabase.from('pods').update({ client_decision: decision, client_note: note.trim() || null, decided_at: new Date().toISOString() }).eq('id', pod.id);
-    await supabase.from('loads').update({ status: decision === 'approved' ? 'approved' : 'disputed' }).eq('id', id);
-    setBusy(false); load_();
+    const a = await supabase.from('pods').update({ client_decision: decision, client_note: note.trim() || null, decided_at: new Date().toISOString() }).eq('id', pod.id);
+    const b = a.error ? a : await supabase.from('loads').update({ status: decision === 'approved' ? 'approved' : 'disputed' }).eq('id', id);
+    setBusy(false);
+    if (a.error || b.error) setErr('That did not save. Check your connection and try again.');
+    load_();
   }
 
   // Loads for the control room's own customers have no client on the app to approve the POD.
@@ -98,9 +100,11 @@ export default function LoadDetail({ id, profile, onBack }) {
   }
 
   async function cancel() {
-    setBusy(true);
-    await supabase.from('loads').update({ status: 'cancelled' }).eq('id', id);
-    setBusy(false); load_();
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('loads').update({ status: 'cancelled' }).eq('id', id);
+    setBusy(false);
+    if (error) setErr('Could not cancel the load. Check your connection and try again.');
+    load_();
   }
 
   // Waiting time at pickup and drop from the arrival and departure events.

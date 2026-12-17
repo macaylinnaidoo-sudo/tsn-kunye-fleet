@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase, uploadPhoto, C } from '../lib';
 import { Btn, Card, ErrorText, H, L } from '../ui';
+import { shrinkPhoto } from '../photo';
 
 export const ITEMS = [
   ['tyres', 'Tyres and wheel nuts'], ['lights', 'Lights and indicators'], ['brakes', 'Brakes and air pressure'],
@@ -16,7 +17,7 @@ export async function takePhoto() {
   const opts = { quality: 0.5, base64: true, allowsEditing: false };
   const r = cam.granted ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled) return null;
-  return r.assets[0];
+  return shrinkPhoto(r.assets[0]);
 }
 
 export default function Check({ uid, shift, job, refresh, go }) {

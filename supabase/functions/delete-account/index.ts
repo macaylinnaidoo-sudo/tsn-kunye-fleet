@@ -74,6 +74,11 @@ Deno.serve(async (req) => {
       const soft = await db.auth.admin.deleteUser(id, true);
       if (soft.error) return json({ error: 'We could not delete your login. Email us and we will do it for you.' }, 500);
     }
+    // Audit log: record that the person deleted their own account (no personal details kept).
+    await db.from('audit_log').insert({
+      actor: id, actor_role: me?.role ?? null, company_id: me?.company_id ?? null,
+      action: 'account_deleted', target_type: 'login', target_id: id, details: { by: 'self' }
+    }).then(() => {}, () => {});
     return json({ ok: true });
   } catch (e) {
     return json({ error: String(e) }, 500);

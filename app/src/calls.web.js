@@ -5,6 +5,7 @@
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { supabase, C, FONT, notify } from './lib';
+import { Icon } from './icons';
 import { alertUser } from './permissions';
 import { haptic } from './native';
 import Portal from './components/Portal';
@@ -300,16 +301,16 @@ function CallScreen({ s }) {
       <View style={styles.bar}>
         {s.phase === 'incoming' ? (
           <>
-            <Round label="Decline" color="#ff3b30" icon="✕" onPress={decline} />
-            {s.video ? <Round label="Voice only" color="#34c759" icon="🎤" onPress={() => answer(false)} /> : null}
-            <Round label={s.video ? 'Answer video' : 'Answer'} color="#34c759" icon={s.video ? '🎥' : '📞'} onPress={() => answer(true)} />
+            <Round label="Decline" color="#ff3b30" icon="hangUp" onPress={decline} />
+            {s.video ? <Round label="Voice only" color="#34c759" icon="mic" onPress={() => answer(false)} /> : null}
+            <Round label={s.video ? 'Answer video' : 'Answer'} color="#34c759" icon={s.video ? 'video' : 'phone'} onPress={() => answer(true)} />
           </>
         ) : (
           <>
-            <Round label={s.muted ? 'Unmute' : 'Mute'} on={s.muted} icon={s.muted ? '🔇' : '🎙️'} onPress={toggleMute} />
-            {s.video ? <Round label={s.camOff ? 'Camera on' : 'Camera off'} on={s.camOff} icon="📷" onPress={toggleCamera} /> : null}
-            {s.video ? <Round label="Flip" icon="🔄" onPress={switchCamera} /> : null}
-            <Round label="End" color="#ff3b30" icon="✕" onPress={hangUp} />
+            <Round label={s.muted ? 'Unmute' : 'Mute'} on={s.muted} icon={s.muted ? 'micOff' : 'mic'} onPress={toggleMute} />
+            {s.video ? <Round label={s.camOff ? 'Camera on' : 'Camera off'} on={s.camOff} icon={s.camOff ? 'videoOff' : 'video'} onPress={toggleCamera} /> : null}
+            {s.video ? <Round label="Flip" icon="flip" onPress={switchCamera} /> : null}
+            <Round label="End" color="#ff3b30" icon="hangUp" onPress={hangUp} />
           </>
         )}
       </View>
@@ -322,7 +323,7 @@ function Round({ label, icon, onPress, color, on }) {
     <View style={{ alignItems: 'center', gap: 6, width: 76 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { haptic('medium'); onPress(); }}
         style={({ pressed }) => [styles.round, { backgroundColor: color ?? (on ? '#ffffff' : 'rgba(255,255,255,0.18)') }, pressed && { transform: [{ scale: 0.92 }] }]}>
-        <Text style={{ fontSize: 26, color: on && !color ? '#000' : '#fff' }}>{icon}</Text>
+        <Icon name={icon} size={30} color={on && !color ? '#000' : '#fff'} weight={1.9} />
       </Pressable>
       <Text style={styles.roundLabel}>{label}</Text>
     </View>

@@ -9,6 +9,7 @@ import Check from '../screens/Check';
 import Job from '../screens/Job';
 import Issue from '../screens/Issue';
 import Pod from '../screens/Pod';
+import Fuel from '../screens/Fuel';
 import Messages from '../components/Messages';
 
 const ACTIVE = ['assigned', 'at_pickup', 'in_transit', 'at_drop'];
@@ -82,6 +83,7 @@ export default function Driver({ uid, profile, Shell }) {
       {screen === 'job' && <Job {...props} />}
       {screen === 'issue' && <Issue {...props} />}
       {screen === 'pod' && <Pod {...props} />}
+      {screen === 'fuel' && <Fuel {...props} />}
       {screen === 'chat' && <Messages profile={profile} single onExit={() => goTo('home')} />}
     </Shell>
   );

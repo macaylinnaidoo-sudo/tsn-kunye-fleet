@@ -18,7 +18,7 @@ create table if not exists public.odometer_readings (
   company_id uuid not null references public.companies on delete cascade,
   km int not null check (km between 0 and 5000000),
   read_at timestamptz not null default now(),
-  source text not null default 'office' check (source in ('check', 'office', 'service')),
+  source text not null default 'office' check (source in ('check', 'office', 'service', 'fuel')),
   created_by uuid references public.profiles on delete set null default auth.uid()
 );
 create index if not exists odometer_readings_truck on public.odometer_readings (truck_id, read_at desc);

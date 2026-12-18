@@ -233,7 +233,7 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - Then build and upload the site as usual.
 
 ## Maintenance schedule
-- Migration `20261226000000_maintenance.sql`: odometer readings (from the driver's daily check, the office, or a finished service),
+- Migration `20261227000000_maintenance.sql` (after trailers): odometer readings (from the driver's daily check, the office, or a finished service),
   maintenance plans per truck (every X km and/or every Y days), the work log with costs, and reminders (once when due soon, once when overdue, overdue also by email).
 - No new edge function or secret. The control room sends due reminders when it opens the app. Optional daily run with pg_cron:
   `select cron.schedule('maintenance-reminders', '15 5 * * *', 'select public.maintenance_reminders_run()');`
@@ -243,3 +243,10 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - Migration `20261226000000_trailers.sql` (runs before the maintenance one): trailers per transporter, each truck's usual trailer,
   and the trailer (plus a second one for an interlink) on each load. Trailer licence discs, roadworthy and services are maintenance plans by date.
 - No edge function or secret.
+
+## Fuel log
+- Migration `20261228000000_fuel_log.sql` (after maintenance): `fuel_fills` per truck (litres, amount, odometer, full tank, station, slip photo),
+  logged by the driver (own fills, up to 3 days back) or the office. A fill's odometer also becomes an odometer reading for maintenance.
+- `fuel_summary(company, from, to)`: litres, spend, average price, real L/100km between full tanks against the truck's planned figure
+  (flagged at 15% or more over), and fills to check (over 1,000 L or a price far above the official diesel price).
+- No edge function or secret. Tests: `supabase/tests/fuel_log_test.sql`.

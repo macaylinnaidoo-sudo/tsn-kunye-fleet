@@ -7,6 +7,7 @@ import { Btn, Card, ErrorText, Field, L, Notice, Pill } from '../ui';
 import Documents, { DRIVER_DOCS, TRUCK_DOCS, docState } from './Documents';
 import { rand } from './RateCards';
 import Maintenance, { stateLabel, stateTone } from './Maintenance';
+import FuelLog from './FuelLog';
 
 const num = (s) => (s == null || String(s).trim() === '' ? null : Number(String(s).replace(/\s/g, '').replace(',', '.')));
 const str = (v) => (v == null ? '' : String(v));
@@ -460,7 +461,7 @@ export default function Fleet({ company, profile }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <Choice items={[['drivers', `Drivers (${drivers.length})`], ['trucks', `Trucks (${trucks.length})`], ['trailers', `Trailers (${trailers.filter((x) => !x.archived).length})`], ['costs', 'Running costs']]} value={part} onChange={setPart} />
+      <Choice items={[['drivers', `Drivers (${drivers.length})`], ['trucks', `Trucks (${trucks.length})`], ['trailers', `Trailers (${trailers.filter((x) => !x.archived).length})`], ['fuel', 'Fuel'], ['costs', 'Running costs']]} value={part} onChange={setPart} />
       {part === 'drivers' && (
         <View style={{ gap: 10 }}>
           <AddDriver companyId={company.id} onAdded={refresh} />
@@ -485,6 +486,7 @@ export default function Fleet({ company, profile }) {
           {!trailers.length && <L>No trailers yet. Add them to choose the trailer for each load and track their licence discs and services.</L>}
         </View>
       )}
+      {part === 'fuel' && <FuelLog company={company} trucks={trucks} />}
       {part === 'costs' && <CostSettings companyId={company.id} />}
     </View>
   );

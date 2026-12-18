@@ -70,6 +70,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
       )}
 
       <Btn title={unread ? `Messages and calls (${unread} new)` : 'Message or call control room'} kind={unread ? 'primary' : 'secondary'} onPress={() => go('chat')} />
+      <Btn title="Log diesel" kind="secondary" onPress={() => go('fuel')} />
       <Btn title="Report an issue" kind="secondary" onPress={() => go('issue')} />
       {shift && <Btn title="Clock out" kind="ghost" onPress={clockOut} />}
       {!shift && <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />}

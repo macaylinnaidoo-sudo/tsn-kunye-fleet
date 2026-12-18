@@ -7,6 +7,7 @@ import { go, useBack, usePullRefresh } from '../native';
 import { StatusPill, Photo, ago } from './common';
 import FleetMap from './FleetMap';
 import TripCost from './TripCost';
+import { TrackShare } from './Track';
 
 const EVENT = {
   assigned: 'Driver assigned', arrived_pickup: 'Arrived at pickup', departed_pickup: 'Left pickup',
@@ -157,6 +158,7 @@ export default function LoadDetail({ id, profile, onBack, onBookAgain }) {
         </Card>
       )}
       {load.repeat_id ? <L>Part of a repeating booking.</L> : null}
+      {(ops || role === 'client') && !['cancelled', 'closed'].includes(load.status) && <TrackShare loadId={id} />}
 
       {ops && <TripCost loadId={id} refreshKey={load.updated_at} />}
 

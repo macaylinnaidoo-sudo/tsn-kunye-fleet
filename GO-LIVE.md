@@ -267,3 +267,11 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - Repeats are booked a week ahead when the control room or the client opens the app. Waiting time at stops on the way is shown
   but not billed yet (billing still uses pickup and drop-off waiting).
 - Tests: `supabase/tests/multi_stop_test.sql`; browser check: project files `fleet-web/multi-stop/stops.mjs`.
+
+## Tracking link for receivers
+- Migration `20261231000000_tracking_link.sql` (after multi-stop): `load_tracking`, `tracking_link()`, `tracking_off()`, and
+  `track_load()` for the service role only (no database function is open to anon).
+- Deploy edge function `track` with "Verify JWT" OFF (the page has no login; the 64-character token is the key). Optional
+  secret `TRACK_ORIGINS` (default https://fleet.tsnkunye.co.za) for the allowed page origin.
+- The page is the normal site at `/track/<token>`; the site's `.htaccess` already sends unknown paths to the app.
+- Tests: `supabase/tests/tracking_link_test.sql`; browser checks in project files `fleet-web/multi-stop/stops.mjs`.

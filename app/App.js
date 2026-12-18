@@ -21,9 +21,12 @@ import { ensurePush } from './src/push';
 import { isNetwork, remember, recall, forgetCache, offlineSession } from './src/outbox';
 import { Register, FinishRegistration, AwaitingApproval, CustomerOnboarding } from './src/components/Signup';
 import { LegalPage, legalPath } from './src/components/Legal';
+import TrackPage from './src/components/Track';
 import { useTwoStep, TwoStepCode, TwoStepSetup } from './src/components/TwoStep';
 
 const LEGAL = legalPath();
+// Public tracking page for receivers: /track/<64 hex characters>, no login.
+const TRACK = Platform.OS === 'web' && typeof window !== 'undefined' ? (window.location.pathname.match(/^\/track\/([0-9a-f]{64})\/?$/)?.[1] ?? null) : null;
 const WEB = Platform.OS === 'web';
 
 export default function App() {
@@ -93,6 +96,7 @@ export default function App() {
   // The phone's back button closes the Account page.
   useBack(account, () => setAccount(false));
 
+  if (TRACK) return <Shell><TrackPage token={TRACK} /></Shell>;
   if (LEGAL) return <Shell><LegalPage which={LEGAL} onBack={() => { window.location.href = '/'; }} /></Shell>;
   if (!ready) return <Boot text="Loading" />;
   if (!session) return <Shell><Login /></Shell>;

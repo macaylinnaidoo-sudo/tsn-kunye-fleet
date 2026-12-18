@@ -64,7 +64,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
           <L>{STAGE[job.status]}{job.pickup_at ? ` · ${timeOf(job.pickup_at)}` : ''}</L>
           <H style={{ fontSize: 20 }}>{job.pickup_name}</H>
           <L>to {job.drop_name}</L>
-          <L>{[job.goods, job.weight_t ? `${job.weight_t} t` : null, job.trucks?.reg].filter(Boolean).join(' · ')}</L>
+          <L>{[job.goods, job.weight_t ? `${job.weight_t} t` : null, job.trucks?.reg, job.trailer?.reg ? `trailer ${[job.trailer.reg, job.trailer2?.reg].filter(Boolean).join(' + ')}` : null].filter(Boolean).join(' · ')}</L>
           <Btn title={shift && !checkedToday ? 'Check the truck, then open job' : 'Open job'} kind={shift ? 'primary' : 'secondary'} onPress={() => (shift && checkedToday ? go('job') : !shift ? notify('Clock in first', 'Clock in and do your vehicle check, then open the job.') : go('check'))} />
         </Card>
       )}

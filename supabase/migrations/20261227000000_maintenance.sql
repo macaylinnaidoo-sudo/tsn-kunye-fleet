@@ -1,4 +1,5 @@
--- Maintenance schedule: services and inspections per truck, by kilometres and/or by date.
+-- Maintenance schedule: services and inspections per truck or trailer, by kilometres and/or by date.
+-- Trailers have no odometer, so their plans go by date (also used for the trailer's licence disc and roadworthy).
 --
 -- How it works:
 --  * Each truck has plans, like "Full service every 25 000 km or 6 months" or "Brake inspection every 90 days".
@@ -31,7 +32,8 @@ create policy odometer_insert on public.odometer_readings for insert to authenti
 
 create table if not exists public.maintenance_plans (
   id uuid primary key default gen_random_uuid(),
-  truck_id uuid not null references public.trucks on delete cascade,
+  truck_id uuid references public.trucks on delete cascade,
+  trailer_id uuid references public.trailers on delete cascade,
   company_id uuid not null references public.companies on delete cascade,
   name text not null check (length(btrim(name)) between 1 and 60),
   every_km int check (every_km is null or every_km between 100 and 1000000),
@@ -40,20 +42,25 @@ create table if not exists public.maintenance_plans (
   last_on date,
   note text check (note is null or length(note) <= 200),
   created_at timestamptz not null default now(),
-  check (every_km is not null or every_days is not null)
+  check (every_km is not null or every_days is not null),
+  check ((truck_id is null) <> (trailer_id is null)),
+  check (trailer_id is null or every_km is null)
 );
+create index if not exists maintenance_plans_trailer on public.maintenance_plans (trailer_id);
 create index if not exists maintenance_plans_truck on public.maintenance_plans (truck_id);
 alter table public.maintenance_plans enable row level security;
 drop policy if exists maintenance_plans_rw on public.maintenance_plans;
 create policy maintenance_plans_rw on public.maintenance_plans for all to authenticated
   using (public.is_fleet_manager(company_id))
   with check (public.is_fleet_manager(company_id)
-              and exists (select 1 from public.trucks t where t.id = truck_id and t.company_id = maintenance_plans.company_id));
+              and (exists (select 1 from public.trucks t where t.id = truck_id and t.company_id = maintenance_plans.company_id)
+                   or exists (select 1 from public.trailers t where t.id = trailer_id and t.company_id = maintenance_plans.company_id)));
 
 create table if not exists public.maintenance_log (
   id uuid primary key default gen_random_uuid(),
   plan_id uuid references public.maintenance_plans on delete set null,
-  truck_id uuid not null references public.trucks on delete cascade,
+  truck_id uuid references public.trucks on delete cascade,
+  trailer_id uuid references public.trailers on delete cascade,
   company_id uuid not null references public.companies on delete cascade,
   name text not null,
   done_on date not null,
@@ -64,6 +71,7 @@ create table if not exists public.maintenance_log (
   created_at timestamptz not null default now()
 );
 create index if not exists maintenance_log_truck on public.maintenance_log (truck_id, done_on desc);
+create index if not exists maintenance_log_trailer on public.maintenance_log (trailer_id, done_on desc);
 alter table public.maintenance_log enable row level security;
 drop policy if exists maintenance_log_read on public.maintenance_log;
 create policy maintenance_log_read on public.maintenance_log for select to authenticated using (public.is_fleet_manager(company_id));
@@ -113,7 +121,7 @@ declare c uuid := coalesce(p_company, public.my_company());
 begin
   if auth.uid() is not null and not public.is_fleet_manager(c) then raise exception 'Only the control room or company admin can see this'; end if;
   return coalesce((select jsonb_agg(x order by x.rank, x.reg, x.name) from (
-    select p.id, p.truck_id, t.reg, p.name, p.every_km, p.every_days, p.last_km, p.last_on, p.note, k.km as truck_km,
+    select p.id, p.truck_id, p.trailer_id, coalesce(t.reg, tr.reg) as reg, p.name, p.every_km, p.every_days, p.last_km, p.last_on, p.note, k.km as truck_km,
            n.next_km, n.next_on, n.next_km - k.km as km_left, n.next_on - current_date as days_left,
            case when (n.next_km is not null and k.km >= n.next_km) or (n.next_on is not null and n.next_on <= current_date) then 'overdue'
                 when (n.next_km is not null and k.km >= n.next_km - 1000) or (n.next_on is not null and n.next_on <= current_date + 14) then 'soon'
@@ -124,8 +132,9 @@ begin
                 else 2 end as rank,
            (select max(done_on) from maintenance_log g where g.plan_id = p.id) as last_logged
       from maintenance_plans p
-      join trucks t on t.id = p.truck_id
-      cross join lateral (select public.truck_km(p.truck_id) as km) k
+      left join trucks t on t.id = p.truck_id
+      left join trailers tr on tr.id = p.trailer_id
+      cross join lateral (select case when p.truck_id is not null then public.truck_km(p.truck_id) end as km) k
       cross join lateral (select p.last_km + p.every_km as next_km,
                                  (coalesce(p.last_on, p.created_at::date) + p.every_days) as next_on) n
      where p.company_id = c) x), '[]'::jsonb);
@@ -133,41 +142,45 @@ end $$;
 revoke all on function public.maintenance_due(uuid) from public, anon;
 grant execute on function public.maintenance_due(uuid) to authenticated;
 
--- Marks a plan done (or logs one-off work when p_plan is null and p_truck/p_name are given).
+-- Marks a plan done, or logs one-off work (p_plan null, with p_truck or p_trailer and p_name).
 create or replace function public.maintenance_done(p_plan uuid, p_on date, p_km int default null, p_cost numeric default null,
-  p_note text default null, p_truck uuid default null, p_name text default null) returns uuid
+  p_note text default null, p_truck uuid default null, p_name text default null, p_trailer uuid default null) returns uuid
 language plpgsql security definer set search_path = public as $$
-declare p maintenance_plans; t trucks; v_id uuid; last int;
+declare p maintenance_plans; c uuid; v_id uuid; last int;
 begin
   if p_plan is not null then
     select * into p from maintenance_plans where maintenance_plans.id = p_plan for update;
     if not found then raise exception 'Plan not found'; end if;
-    p_truck := p.truck_id; p_name := p.name;
+    p_truck := p.truck_id; p_trailer := p.trailer_id; p_name := p.name;
   end if;
-  select * into t from trucks where trucks.id = p_truck;
-  if not found or not public.is_fleet_manager(t.company_id) then raise exception 'Truck not found'; end if;
+  if (p_truck is null) = (p_trailer is null) then raise exception 'Choose the truck or the trailer'; end if;
+  if p_truck is not null then select company_id into c from trucks where id = p_truck;
+  else select company_id into c from trailers where id = p_trailer; p_km := null; end if;
+  if c is null or not public.is_fleet_manager(c) then raise exception 'Not found'; end if;
   if coalesce(btrim(p_name), '') = '' or length(p_name) > 60 then raise exception 'Say what was done'; end if;
   if p_on is null or p_on > current_date or p_on < current_date - 730 then raise exception 'Choose the date it was done'; end if;
   if p_km is not null and (p_km < 0 or p_km > 5000000) then raise exception 'Type the odometer in km'; end if;
   if p_cost is not null and (p_cost < 0 or p_cost > 10000000) then raise exception 'Type the cost in rand'; end if;
   if p_note is not null and length(p_note) > 400 then raise exception 'Keep the note under 400 characters'; end if;
-  insert into maintenance_log (plan_id, truck_id, company_id, name, done_on, km, cost, note)
-  values (p_plan, t.id, t.company_id, btrim(p_name), p_on, p_km, round(p_cost, 2), nullif(btrim(p_note), ''))
+  insert into maintenance_log (plan_id, truck_id, trailer_id, company_id, name, done_on, km, cost, note)
+  values (p_plan, p_truck, p_trailer, c, btrim(p_name), p_on, p_km, round(p_cost, 2), nullif(btrim(p_note), ''))
   returning maintenance_log.id into v_id;
   if p_plan is not null then
-    update maintenance_plans set last_on = p_on, last_km = coalesce(p_km, public.truck_km(t.id), last_km) where maintenance_plans.id = p_plan;
+    update maintenance_plans set last_on = p_on,
+      last_km = case when p_truck is not null then coalesce(p_km, public.truck_km(p_truck), last_km) end
+     where maintenance_plans.id = p_plan;
   end if;
   if p_km is not null then
-    select km into last from odometer_readings where truck_id = t.id order by read_at desc, id desc limit 1;
+    select km into last from odometer_readings where truck_id = p_truck order by read_at desc, id desc limit 1;
     if last is null or p_km >= last or p_on = current_date then
       insert into odometer_readings (truck_id, company_id, km, read_at, source)
-      values (t.id, t.company_id, p_km, case when p_on = current_date then now() else p_on::timestamptz + interval '12 hours' end, 'service');
+      values (p_truck, c, p_km, case when p_on = current_date then now() else p_on::timestamptz + interval '12 hours' end, 'service');
     end if;
   end if;
   return v_id;
 end $$;
-revoke all on function public.maintenance_done(uuid, date, int, numeric, text, uuid, text) from public, anon;
-grant execute on function public.maintenance_done(uuid, date, int, numeric, text, uuid, text) to authenticated;
+revoke all on function public.maintenance_done(uuid, date, int, numeric, text, uuid, text, uuid) from public, anon;
+grant execute on function public.maintenance_done(uuid, date, int, numeric, text, uuid, text, uuid) to authenticated;
 
 -- Reminders: once when a plan becomes due soon, once when overdue (also by email). p_company null = every company (cron).
 create or replace function public.maintenance_reminders_run(p_company uuid default null) returns int
@@ -193,7 +206,7 @@ begin
           case when x->>'days_left' is not null then
             case when (x->>'days_left')::int < 0 then abs((x->>'days_left')::int) || ' days late'
                  when (x->>'days_left')::int = 0 then 'due today' else 'due in ' || (x->>'days_left') || ' days' end end)
-          || '. Mark it done under Fleet, Trucks.',
+          || '. Mark it done under Fleet, ' || case when x->>'trailer_id' is not null then 'Trailers.' else 'Trucks.' end,
         'maint-' || (x->>'id') || '-' || st, '/', st = 'overdue', true);
       n := n + 1;
     end loop;

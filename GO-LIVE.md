@@ -238,3 +238,8 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - No new edge function or secret. The control room sends due reminders when it opens the app. Optional daily run with pg_cron:
   `select cron.schedule('maintenance-reminders', '15 5 * * *', 'select public.maintenance_reminders_run()');`
 - The site build that carries this needs the migration first (the daily check now saves `odometer_km`).
+
+## Trailers
+- Migration `20261226000000_trailers.sql` (runs before the maintenance one): trailers per transporter, each truck's usual trailer,
+  and the trailer (plus a second one for an interlink) on each load. Trailer licence discs, roadworthy and services are maintenance plans by date.
+- No edge function or secret.

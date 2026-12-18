@@ -1,4 +1,4 @@
-// Fleet: a transporter's drivers and trucks, what each costs to run, and their documents.
+// Fleet: a transporter's drivers, trucks and trailers, what each costs to run, and their documents.
 // Used in the control room (Fleet tab) and by admins under Companies.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -142,7 +142,6 @@ function DriverCard({ d, companyId, isAdmin, docs }) {
           {d.phone ? <L>{d.phone}</L> : null}
         </View>
         <Pill text={attention ? `${attention} document${attention > 1 ? 's' : ''} to sort out` : 'Documents in order'} tone={attention ? 'warn' : 'ok'} />
-        {worst && ['overdue', 'soon'].includes(worst.state) && <Pill text={`${worst.name}: ${stateLabel(worst.state).toLowerCase()}`} tone={stateTone(worst.state)} />}
         <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
       </Pressable>
       {open && (
@@ -275,7 +274,7 @@ function AddDriver({ companyId, onAdded }) {
 }
 
 // ---------- Trucks ----------
-function TruckCard({ t, companyId, isAdmin, docs, due, onChanged }) {
+function TruckCard({ t, companyId, isAdmin, docs, due, onChanged, trailers, onTruck }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState(null);
   const loadFile = useCallback(async () => {
@@ -299,6 +298,13 @@ function TruckCard({ t, companyId, isAdmin, docs, due, onChanged }) {
       </Pressable>
       {open && (
         <View style={{ gap: 14 }}>
+          {!!trailers.length && (
+            <View style={{ gap: 6 }}>
+              <L>Usual trailer (chosen for this truck when you assign a load)</L>
+              <Choice items={[['', 'None'], ...trailers.map((x) => [x.id, x.reg])]} value={t.default_trailer_id ?? ''}
+                onChange={async (v) => { const { error } = await supabase.from('trucks').update({ default_trailer_id: v || null }).eq('id', t.id); if (!error) onTruck(); }} />
+            </View>
+          )}
           <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Maintenance</Text>
           <Maintenance truck={t} companyId={companyId} due={due} onChanged={onChanged} />
           <L>Running costs (leave empty to use your defaults)</L>
@@ -317,6 +323,82 @@ function TruckCard({ t, companyId, isAdmin, docs, due, onChanged }) {
             ]} />
         </View>
       )}
+    </Card>
+  );
+}
+
+// ---------- Trailers ----------
+const TRAILER_KINDS = ['Flatbed', 'Tautliner', 'Side tipper', 'Tanker', 'Refrigerated', 'Lowbed', 'Drop-side', 'Container skeletal'];
+
+function TrailerCard({ x, companyId, trucks, due, onChanged }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState(x.kind);
+  const [cap, setCap] = useState(x.capacity_t == null ? '' : String(x.capacity_t));
+  const [vin, setVin] = useState(x.vin ?? '');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const pulledBy = trucks.filter((t) => t.default_trailer_id === x.id).map((t) => t.reg);
+  const worst = due.filter((p) => p.trailer_id === x.id).sort((a, b) => a.rank - b.rank)[0];
+  async function save() {
+    setErr(''); setOk('');
+    const c = num(cap);
+    if (c != null && (isNaN(c) || c < 0)) return setErr('Capacity: use a number of tonnes, like 34.');
+    const { error } = await supabase.from('trailers').update({ kind, capacity_t: c, vin: vin.trim() || null }).eq('id', x.id);
+    if (error) return setErr('Could not save. ' + error.message);
+    setOk('Saved.'); onChanged();
+  }
+  async function archive() {
+    const { error } = await supabase.from('trailers').update({ archived: !x.archived }).eq('id', x.id);
+    if (!error) onChanged();
+  }
+  return (
+    <Card style={{ gap: 10, opacity: x.archived ? 0.6 : 1 }}>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{x.reg}</Text>
+          <L>{[x.kind, x.capacity_t ? `${x.capacity_t} t` : null, pulledBy.length ? `usually behind ${pulledBy.join(', ')}` : null, x.archived ? 'not in use' : null].filter(Boolean).join(' · ')}</L>
+        </View>
+        {worst && ['overdue', 'soon'].includes(worst.state) && <Pill text={`${worst.name}: ${stateLabel(worst.state).toLowerCase()}`} tone={stateTone(worst.state)} />}
+        <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
+      </Pressable>
+      {open && (
+        <View style={{ gap: 12 }}>
+          <Choice items={TRAILER_KINDS.map((k) => [k, k])} value={kind} onChange={setKind} />
+          <Row>
+            <Cell><Field label="Capacity (tonnes)" value={cap} onChangeText={setCap} keyboardType="decimal-pad" placeholder="34" /></Cell>
+            <Cell><Field label="VIN (optional)" value={vin} onChangeText={setVin} autoCapitalize="characters" /></Cell>
+          </Row>
+          <ErrorText text={err} />
+          <Notice text={ok} />
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Btn title="Save" onPress={save} />
+            <Btn title={x.archived ? 'Back in use' : 'Not in use any more'} kind="ghost" onPress={archive} />
+          </View>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Licence disc, roadworthy and services</Text>
+          <Maintenance truck={{ id: x.id, reg: x.reg, type: 'trailer' }} companyId={companyId} due={due} onChanged={onChanged} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function AddTrailer({ companyId, onAdded }) {
+  const [reg, setReg] = useState('');
+  const [kind, setKind] = useState('Flatbed');
+  const [err, setErr] = useState('');
+  async function add() {
+    setErr('');
+    if (!reg.trim()) return setErr('Enter the registration.');
+    const { error } = await supabase.from('trailers').insert({ company_id: companyId, reg: reg.trim().toUpperCase(), kind });
+    if (error) return setErr(error.code === '23505' ? 'You already have a trailer with that registration.' : 'Could not add. ' + error.message);
+    setReg(''); onAdded();
+  }
+  return (
+    <Card style={{ gap: 10 }}>
+      <Field label="Trailer registration" value={reg} onChangeText={setReg} autoCapitalize="characters" placeholder="GP 11 TR" />
+      <Choice items={TRAILER_KINDS.map((k) => [k, k])} value={kind} onChange={setKind} />
+      <ErrorText text={err} />
+      <Btn title="Add trailer" kind="secondary" onPress={add} />
     </Card>
   );
 }
@@ -350,21 +432,24 @@ export default function Fleet({ company, profile }) {
   const [trucks, setTrucks] = useState([]);
   const [docs, setDocs] = useState([]);
   const [due, setDue] = useState([]);
+  const [trailers, setTrailers] = useState([]);
   const isAdmin = profile?.role === 'admin';
   const refresh = useCallback(async () => {
-    const [{ data: d }, { data: t }, { data: x }] = await Promise.all([
+    const [{ data: d }, { data: t }, { data: x }, { data: tl }] = await Promise.all([
       supabase.from('profiles').select('id, full_name, phone').eq('role', 'driver').eq('company_id', company.id).order('full_name'),
       supabase.from('trucks').select('*').eq('company_id', company.id).order('reg'),
-      supabase.from('documents').select('id, driver_id, truck_id, doc_type, status, expires_on, override_note, created_at').eq('company_id', company.id).order('created_at', { ascending: false })
+      supabase.from('documents').select('id, driver_id, truck_id, doc_type, status, expires_on, override_note, created_at').eq('company_id', company.id).order('created_at', { ascending: false }),
+      supabase.from('trailers').select('*').eq('company_id', company.id).order('archived').order('reg')
     ]);
-    setDrivers(d ?? []); setTrucks(t ?? []); setDocs(x ?? []);
+    setDrivers(d ?? []); setTrucks(t ?? []); setDocs(x ?? []); setTrailers(tl ?? []);
     loadDue();
   }, [company.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadDue = useCallback(async () => {
     const { data } = await supabase.rpc('maintenance_due', { p_company: company.id });
     setDue(Array.isArray(data) ? data : []);
   }, [company.id]);
-  const late = due.filter((p) => p.state === 'overdue');
+  const late = due.filter((p) => p.state === 'overdue' && p.truck_id);
+  const lateTrailers = due.filter((p) => p.state === 'overdue' && p.trailer_id);
   useEffect(() => {
     refresh();
     const ch = supabase.channel(`fleet-docs-${company.id}`)
@@ -375,7 +460,7 @@ export default function Fleet({ company, profile }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <Choice items={[['drivers', `Drivers (${drivers.length})`], ['trucks', `Trucks (${trucks.length})`], ['costs', 'Running costs']]} value={part} onChange={setPart} />
+      <Choice items={[['drivers', `Drivers (${drivers.length})`], ['trucks', `Trucks (${trucks.length})`], ['trailers', `Trailers (${trailers.filter((x) => !x.archived).length})`], ['costs', 'Running costs']]} value={part} onChange={setPart} />
       {part === 'drivers' && (
         <View style={{ gap: 10 }}>
           <AddDriver companyId={company.id} onAdded={refresh} />
@@ -387,8 +472,17 @@ export default function Fleet({ company, profile }) {
         <View style={{ gap: 10 }}>
           {!!late.length && <Notice tone="warn" text={`Overdue: ${late.map((p) => `${p.reg} ${p.name.toLowerCase()}`).join(', ')}. Open the truck to mark it done.`} />}
           <AddTruck companyId={company.id} onAdded={refresh} />
-          {trucks.map((t) => <TruckCard key={t.id} t={t} companyId={company.id} isAdmin={isAdmin} docs={docs} due={due} onChanged={loadDue} />)}
+          {trucks.map((t) => <TruckCard key={t.id} t={t} companyId={company.id} isAdmin={isAdmin} docs={docs} due={due} onChanged={loadDue}
+            trailers={trailers.filter((x) => !x.archived)} onTruck={refresh} />)}
           {!trucks.length && <L>No trucks yet.</L>}
+        </View>
+      )}
+      {part === 'trailers' && (
+        <View style={{ gap: 10 }}>
+          {!!lateTrailers.length && <Notice tone="warn" text={`Overdue: ${lateTrailers.map((p) => `${p.reg} ${p.name.toLowerCase()}`).join(', ')}. Open the trailer to mark it done.`} />}
+          <AddTrailer companyId={company.id} onAdded={refresh} />
+          {trailers.map((x) => <TrailerCard key={x.id} x={x} companyId={company.id} trucks={trucks} due={due} onChanged={refresh} />)}
+          {!trailers.length && <L>No trailers yet. Add them to choose the trailer for each load and track their licence discs and services.</L>}
         </View>
       )}
       {part === 'costs' && <CostSettings companyId={company.id} />}

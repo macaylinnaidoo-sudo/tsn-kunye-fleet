@@ -25,7 +25,7 @@ export default function Driver({ uid, profile, Shell }) {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     const [{ data: sh }, { data: ld }, { data: ck }] = await Promise.all([
       supabase.from('shifts').select('*').eq('driver_id', uid).is('ended_at', null).order('started_at', { ascending: false }).limit(1),
-      supabase.from('loads').select('*, trucks(reg)').eq('driver_id', uid).in('status', ACTIVE).order('queue_pos').order('pickup_at'),
+      supabase.from('loads').select('*, trucks(reg), trailer:trailers!loads_trailer_id_fkey(reg), trailer2:trailers!loads_trailer2_id_fkey(reg)').eq('driver_id', uid).in('status', ACTIVE).order('queue_pos').order('pickup_at'),
       supabase.from('vehicle_checks').select('id, items').eq('driver_id', uid).gte('created_at', midnight.toISOString()).order('created_at', { ascending: false }).limit(1)
     ]);
     setShift(sh?.[0] ?? null);

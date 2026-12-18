@@ -135,7 +135,7 @@ export function estimateKm(a, b) { return Math.round((metres(a.lat, a.lng, b.lat
 // "312 km by road for trucks, about 4 h 10 min" and similar, from a load's distance_source.
 export function distanceText(km, source, minutes) {
   const k = `${Number(km).toLocaleString('en-ZA')} km`;
-  const time = minutes ? `, about ${minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`} driving` : '';
+  const time = minutes ? `, about ${minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`} driving` : '';
   if (source === 'truck' || source === 'ors') return `${k} by road on a truck route${time}`;
   if (source === 'car') return `${k} by road${time}`;
   if (source === 'manual') return `${k} (set by the control room)`;

@@ -13,6 +13,9 @@ const EVENT = {
   arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered', note: 'Note'
 };
 
+// Trailer registrations after the truck, like " + GP 11 TR + GP 12 TR".
+export const rigText = (l) => [l.trailer?.reg, l.trailer2?.reg].filter(Boolean).map((r) => ` + ${r}`).join('');
+
 export default function LoadDetail({ id, profile, onBack }) {
   const [load, setLoad] = useState(null);
   const [events, setEvents] = useState([]);
@@ -20,7 +23,8 @@ export default function LoadDetail({ id, profile, onBack }) {
   const [loc, setLoc] = useState(null);
   const [drivers, setDrivers] = useState([]);
   const [trucks, setTrucks] = useState([]);
-  const [pick, setPick] = useState({ driver: null, truck: null });
+  const [pick, setPick] = useState({ driver: null, truck: null, trailer: null, trailer2: null });
+  const [trailers, setTrailers] = useState([]);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +35,7 @@ export default function LoadDetail({ id, profile, onBack }) {
   const back = () => go(onBack, 'back');
 
   const load_ = useCallback(async () => {
-    const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name), customer:customers(name, contact_name, phone, email)').eq('id', id).single();
+    const { data: l } = await supabase.from('loads').select('*, driver:profiles!loads_driver_id_fkey(full_name), trucks(reg), trailer:trailers!loads_trailer_id_fkey(reg), trailer2:trailers!loads_trailer2_id_fkey(reg), client:companies!loads_client_id_fkey(name), transporter:companies!loads_transporter_id_fkey(name), customer:customers(name, contact_name, phone, email)').eq('id', id).single();
     setLoad(l);
     const [{ data: ev }, { data: p }] = await Promise.all([
       supabase.from('load_events').select('*').eq('load_id', id).order('at'),
@@ -44,12 +48,13 @@ export default function LoadDetail({ id, profile, onBack }) {
       setLoc(d ?? null);
     }
     if (ops && l) {
-      const [{ data: dr }, { data: tr }] = await Promise.all([
+      const [{ data: dr }, { data: tr }, { data: tl }] = await Promise.all([
         supabase.from('profiles').select('id, full_name').eq('role', 'driver').eq('company_id', l.transporter_id).order('full_name'),
-        supabase.from('trucks').select('id, reg').eq('company_id', l.transporter_id).order('reg')
+        supabase.from('trucks').select('id, reg, default_trailer_id').eq('company_id', l.transporter_id).order('reg'),
+        supabase.from('trailers').select('id, reg, kind').eq('company_id', l.transporter_id).eq('archived', false).order('reg')
       ]);
-      setDrivers(dr ?? []); setTrucks(tr ?? []);
-      setPick({ driver: l.driver_id, truck: l.truck_id });
+      setDrivers(dr ?? []); setTrucks(tr ?? []); setTrailers(tl ?? []);
+      setPick({ driver: l.driver_id, truck: l.truck_id, trailer: l.trailer_id, trailer2: l.trailer2_id });
     }
   }, [id, ops]);
   usePullRefresh(load_);
@@ -75,7 +80,7 @@ export default function LoadDetail({ id, profile, onBack }) {
   async function assign() {
     if (!pick.driver) return setErr('Choose a driver.');
     setBusy(true); setErr('');
-    const { error } = await supabase.from('loads').update({ driver_id: pick.driver, truck_id: pick.truck, status: load.status === 'requested' ? 'assigned' : load.status }).eq('id', id);
+    const { error } = await supabase.from('loads').update({ driver_id: pick.driver, truck_id: pick.truck, trailer_id: pick.trailer, trailer2_id: pick.trailer2, status: load.status === 'requested' ? 'assigned' : load.status }).eq('id', id);
     if (!error) await supabase.from('load_events').insert({ load_id: id, type: 'assigned', driver_id: pick.driver });
     setBusy(false);
     if (error) setErr(error.message); else load_();
@@ -150,7 +155,7 @@ export default function LoadDetail({ id, profile, onBack }) {
 
       {ops && ['requested', 'assigned'].includes(load.status) && (
         <Card>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Assign a driver and truck</Text>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Assign a driver, truck and trailer</Text>
           <L>Driver</L>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {drivers.map((d) => <Chip key={d.id} on={pick.driver === d.id} text={d.full_name || 'Driver'} onPress={() => setPick((p) => ({ ...p, driver: d.id }))} />)}
@@ -159,8 +164,28 @@ export default function LoadDetail({ id, profile, onBack }) {
           <L>Truck</L>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {!trucks.length && <L>No trucks yet. Add them under Fleet.</L>}
-            {trucks.map((t) => <Chip key={t.id} on={pick.truck === t.id} text={t.reg} onPress={() => setPick((p) => ({ ...p, truck: t.id }))} />)}
+            {trucks.map((t) => <Chip key={t.id} on={pick.truck === t.id} text={t.reg}
+              onPress={() => setPick((p) => ({ ...p, truck: t.id, trailer: p.trailer ?? t.default_trailer_id ?? null }))} />)}
           </View>
+          {!!trailers.length && (
+            <>
+              <L>Trailer</L>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip on={!pick.trailer} text="None" onPress={() => setPick((p) => ({ ...p, trailer: null, trailer2: null }))} />
+                {trailers.map((t) => <Chip key={t.id} on={pick.trailer === t.id} text={t.reg}
+                  onPress={() => setPick((p) => ({ ...p, trailer: t.id, trailer2: p.trailer2 === t.id ? null : p.trailer2 }))} />)}
+              </View>
+              {pick.trailer && trailers.length > 1 && (
+                <>
+                  <L>Second trailer (interlink, optional)</L>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Chip on={!pick.trailer2} text="None" onPress={() => setPick((p) => ({ ...p, trailer2: null }))} />
+                    {trailers.filter((t) => t.id !== pick.trailer).map((t) => <Chip key={t.id} on={pick.trailer2 === t.id} text={t.reg} onPress={() => setPick((p) => ({ ...p, trailer2: t.id }))} />)}
+                  </View>
+                </>
+              )}
+            </>
+          )}
           <Btn title={load.driver_id ? 'Save changes' : 'Assign driver'} onPress={assign} busy={busy} />
         </Card>
       )}
@@ -168,7 +193,7 @@ export default function LoadDetail({ id, profile, onBack }) {
       <Section icon="clock" title="Timeline" summary={events.length ? `${EVENT[events[events.length - 1].type] ?? events[events.length - 1].type}, ${timeOf(events[events.length - 1].at)}` : `Booked ${timeOf(load.created_at)}`}>
         <Text style={{ fontSize: 16, color: C.ink }}>{timeOf(load.created_at)}  Booked</Text>
         {events.map((e) => <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}</Text>)}
-        {load.driver?.full_name && <L>Driver: {load.driver.full_name}{load.trucks?.reg ? ` · ${load.trucks.reg}` : ''}</L>}
+        {load.driver?.full_name && <L>Driver: {load.driver.full_name}{load.trucks?.reg ? ` · ${load.trucks.reg}` : ''}{rigText(load)}</L>}
       </Section>
 
       {pod && (

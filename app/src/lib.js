@@ -210,6 +210,12 @@ export function confirmAction(title, message, okText, onOk) {
   Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: okText, style: 'destructive', onPress: onOk }]);
 }
 
+// Signs out, first stopping push notifications to this phone for this person.
+export async function signOut(opts) {
+  try { const { dropPush } = await import('./push'); await dropPush(); } catch { /* still sign out */ }
+  return supabase.auth.signOut(opts);
+}
+
 // Calls an edge function and turns its { error } reply into a readable Error.
 export async function callFn(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body });

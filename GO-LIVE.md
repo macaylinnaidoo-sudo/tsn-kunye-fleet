@@ -193,3 +193,21 @@ Where it is: company admin, Invoices tab. Control room, Invoices button at the t
 Rules: one client per invoice; a load can be on one invoice; an invoice cannot be edited, only voided (its loads
 go back to Ready to invoice). Waiting time is charged at the company's hourly rate when the Detention add-on is on.
 Tests: `supabase/tests/client_invoicing_test.sql` (via run_local.sh).
+
+## Push notifications (phones told even when the app is closed)
+
+Free: Web Push for the website and home-screen app. Store app (Expo push tokens) is supported by the server side;
+the app registers them once expo-notifications is added to the store build.
+
+1. Make a VAPID key pair once (`npx web-push generate-vapid-keys`). Keep the private key out of the repo.
+2. Supabase function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET` (any long random text).
+3. Deploy the `push` edge function with Verify JWT OFF (the PUSH_SECRET header protects it).
+4. Turn on the `pg_net` extension (Database, Extensions), run `20261220000000_push_notifications.sql`, then:
+   `update push_config set function_url = 'https://<project>.supabase.co/functions/v1/push', secret = '<PUSH_SECRET>';`
+5. Build the site with `EXPO_PUBLIC_VAPID_KEY=<public key>` in app/.env.
+
+Who is told: drivers (new job, job cancelled, messages, calls); control room and company admin (new booking,
+delivery disputed, POD approved and ready to invoice, driver alerts, messages, calls, booking cancelled);
+clients (truck assigned, on the way, delivery note to approve, new invoice, messages, calls). Never the person
+who did it, and only people whose phone allowed notifications. iPhone: only for the app added to the Home Screen.
+Tests: `supabase/tests/push_test.sql`.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import * as Location from 'expo-location';
-import { supabase, timeOf, notify, confirmAction } from '../lib';
+import { supabase, timeOf, notify, confirmAction, signOut } from '../lib';
 import { withTimeout } from '../permissions';
 import { Btn, Card, H, L, Pill, Eyebrow } from '../ui';
 import { useUnread } from '../chat';
@@ -72,7 +72,7 @@ export default function Home({ uid, profile, shift, job, loads, refresh, go, che
       <Btn title={unread ? `Messages and calls (${unread} new)` : 'Message or call control room'} kind={unread ? 'primary' : 'secondary'} onPress={() => go('chat')} />
       <Btn title="Report an issue" kind="secondary" onPress={() => go('issue')} />
       {shift && <Btn title="Clock out" kind="ghost" onPress={clockOut} />}
-      {!shift && <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />}
+      {!shift && <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />}
     </>
   );
 }

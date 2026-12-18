@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, C, FONT, SITE_URL, toE164, isValidPhone, passwordRules, authMessage, callFn } from '../lib';
+import { supabase, C, FONT, SITE_URL, toE164, isValidPhone, passwordRules, authMessage, callFn, signOut } from '../lib';
 import { Icon } from '../icons';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pills } from '../ui';
 import { LegalLink, TERMS_VERSION, LEGAL_CONTACT } from './Legal';
@@ -179,7 +179,7 @@ export function FinishRegistration({ user, onDone }) {
       </Tick>
       <ErrorText text={err} />
       <Btn title="Register company" onPress={go} busy={busy} />
-      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
 }
@@ -201,7 +201,7 @@ export function AwaitingApproval({ profile, onRefresh }) {
             : 'Once approved you can book loads with transporters on TSN Kunye Fleet.'}</L>
         </>}
       <Btn title="Check again" kind="secondary" onPress={onRefresh} />
-      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
 }
@@ -253,7 +253,7 @@ export function CustomerOnboarding({ user, onDone }) {
       <H>This form is not available</H>
       <ErrorText text={info.error} />
       <L>{`Ask the transporter who invited you to send the form again, or email ${LEGAL_CONTACT}.`}</L>
-      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
   return (
@@ -278,7 +278,7 @@ export function CustomerOnboarding({ user, onDone }) {
       </Tick>
       <ErrorText text={err} />
       <Btn title="Finish and open my account" onPress={go} busy={busy} />
-      <Btn title="Not now, sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Not now, sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
 }

@@ -18,6 +18,7 @@ import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
 import { ensurePush } from './src/push';
+import { isNetwork, remember, recall, forgetCache, offlineSession } from './src/outbox';
 import { Register, FinishRegistration, AwaitingApproval, CustomerOnboarding } from './src/components/Signup';
 import { LegalPage, legalPath } from './src/components/Legal';
 import { useTwoStep, TwoStepCode, TwoStepSetup } from './src/components/TwoStep';
@@ -35,18 +36,24 @@ export default function App() {
   useEffect(() => { permsAsked().then(setPermsDone); registerWorker(); }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+      // No signal and the login token has run out: a driver carries on offline with the login saved on the phone.
+      if (!data.session && sessionError && isNetwork(sessionError)) {
+        const off = await offlineSession();
+        if (off) data = { session: off };
+      }
       // A session ended elsewhere (signed out on another device, password reset) still has a valid-looking
       // token here for up to an hour; server functions then refuse it. Check with the server and sign out locally.
       if (data.session) {
         const { error } = await supabase.auth.getUser();
-        if (error && [401, 403].includes(error.status)) { await supabase.auth.signOut({ scope: 'local' }); data = { session: null }; }
+        if (error && !isNetwork(error) && [401, 403].includes(error.status)) { await supabase.auth.signOut({ scope: 'local' }); data = { session: null }; }
       }
       setSession(data.session); setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setResetting(true);
-      if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
+      if (event === 'INITIAL_SESSION' && !s) return;   // the check above decides, also when there is no signal
+      if (event === 'SIGNED_OUT') { forgetCache(); setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
       setSession(s);
     });
     return () => sub.subscription.unsubscribe();
@@ -55,11 +62,24 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies!profiles_company_id_fkey(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
+    const { data, error } = await supabase.from('profiles').select('*, companies!profiles_company_id_fkey(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
+    if (!data && error && isNetwork(error)) {
+      // No signal: the profile this phone saw last, so a driver can keep working.
+      const saved = await recall(`profile-${uid}`);
+      if (saved) { applyBrand(saved.companies); setProfile(saved); }
+      return;
+    }
+    if (data) remember(`profile-${uid}`, data);
     if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
+  // Opened without signal: fetch the profile again once signal is back.
+  useEffect(() => {
+    if (!WEB || typeof window === 'undefined') return undefined;
+    window.addEventListener('online', loadProfile);
+    return () => window.removeEventListener('online', loadProfile);
+  }, [loadProfile]);
   // Two-step login for the platform admin and company admins (security assessment H1).
   const [twoStep, recheckTwoStep] = useTwoStep(profile?.role, uid);
   // Push notifications: (re)subscribe this phone for whoever is signed in, once they have allowed notifications.

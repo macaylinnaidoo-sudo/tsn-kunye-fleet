@@ -192,7 +192,12 @@ export default function LoadDetail({ id, profile, onBack }) {
 
       <Section icon="clock" title="Timeline" summary={events.length ? `${EVENT[events[events.length - 1].type] ?? events[events.length - 1].type}, ${timeOf(events[events.length - 1].at)}` : `Booked ${timeOf(load.created_at)}`}>
         <Text style={{ fontSize: 16, color: C.ink }}>{timeOf(load.created_at)}  Booked</Text>
-        {events.map((e) => <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}</Text>)}
+        {events.map((e) => (
+          <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}
+            {/* Done without signal: the time is when the driver did it, and it reached the office later. */}
+            {e.received_at && new Date(e.received_at) - new Date(e.at) > 5 * 60000 ? <Text style={{ color: C.mut }}>{`  (no signal, sent ${timeOf(e.received_at)})`}</Text> : null}
+          </Text>
+        ))}
         {load.driver?.full_name && <L>Driver: {load.driver.full_name}{load.trucks?.reg ? ` · ${load.trucks.reg}` : ''}{rigText(load)}</L>}
       </Section>
 

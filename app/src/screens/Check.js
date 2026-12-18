@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { supabase, uploadPhoto, C } from '../lib';
+import { C } from '../lib';
+import { send } from '../outbox';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { shrinkPhoto } from '../photo';
 
@@ -40,15 +41,14 @@ export default function Check({ uid, shift, job, refresh, go }) {
     if (missing || pm) return setErr(`${missing ? `${missing} item${missing > 1 ? 's' : ''} not answered. ` : ''}${pm ? `${pm} photo${pm > 1 ? 's' : ''} missing.` : ''}`);
     setBusy(true);
     try {
-      const paths = [];
-      for (const s of SIDES) paths.push({ side: s, path: await uploadPhoto(uid, photos[s], `check-${s.toLowerCase()}`) });
       const faults = Object.values(ans).filter((v) => v === 'fault').length;
-      const { error } = await supabase.from('vehicle_checks').insert({ driver_id: uid, truck_id: job?.truck_id ?? shift?.truck_id ?? null, shift_id: shift?.id ?? null, items: ans, photos: paths, faults, odometer_km: km });
-      if (error) throw error;
-      setResult({ faults, stop: ans.brakes === 'fault' });
+      const files = SIDES.map((s) => ({ key: s, label: `check-${s.toLowerCase()}`, asset: photos[s] }));
+      const r = await send(uid, 'check', { truck_id: job?.truck_id ?? shift?.truck_id ?? null, shift_id: shift?.id ?? null, items: ans, sides: SIDES, faults, odometer_km: km }, files, 30000);
+      if (r.error) throw new Error(r.error);
+      setResult({ faults, stop: ans.brakes === 'fault', queued: !!r.queued });
       refresh();
     } catch (e) {
-      setErr('Could not save the check. Check your signal and try again.');
+      setErr(`Could not save the check. ${e.message}`);
     } finally { setBusy(false); }
   }
 
@@ -61,6 +61,7 @@ export default function Check({ uid, shift, job, refresh, go }) {
             {result.stop ? 'Brakes are a stop item. Do not drive until the workshop signs it off. Your control room has your photos.'
               : result.faults ? 'Your control room has the photos and will follow up. You can start.'
               : 'All 8 items OK and 5 photos saved. Drive safe.'}
+            {result.queued ? ' No signal right now: the check is saved on this phone and sends by itself when you have signal.' : ''}
           </Text>
         </Card>
         <Btn title={result.stop ? 'Back to home' : 'Go to my job'} onPress={() => go(result.stop || !job ? 'home' : 'job')} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import { supabase, hms, timeOf, C } from '../lib';
 import { Btn, Card, ErrorText, H, L, Pill } from '../ui';
+import { send, pending } from '../outbox';
 
 const STAGE = {
   assigned: ['On the way to pickup', 'mut'], at_pickup: ['Waiting at pickup', 'warn'],
@@ -15,7 +16,7 @@ function gmaps(lat, lng) {
   Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`);
 }
 
-export default function Job({ job, pos, refresh, go }) {
+export default function Job({ uid, job, pos, refresh, go }) {
   const [arrivedAt, setArrivedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,9 @@ export default function Job({ job, pos, refresh, go }) {
     if (!job) return;
     const type = job.status === 'at_pickup' ? 'arrived_pickup' : job.status === 'at_drop' ? 'arrived_drop' : null;
     if (!type) { setArrivedAt(null); return; }
+    // Arrived without signal: the time is on this phone.
+    const mine = pending(uid).find((x) => x.kind === 'step' && x.data.load_id === job.id && x.data.type === type);
+    if (mine) { setArrivedAt(mine.at); return; }
     supabase.from('load_events').select('at').eq('load_id', job.id).eq('type', type).order('at', { ascending: false }).limit(1)
       .then(({ data }) => setArrivedAt(data?.[0]?.at ?? null));
   }, [job?.id, job?.status]);
@@ -40,9 +44,10 @@ export default function Job({ job, pos, refresh, go }) {
 
   async function move(status, type) {
     setBusy(true); setErr('');
-    const { error } = await supabase.from('loads').update({ status }).eq('id', job.id);
-    if (error) { setErr(error.message); setBusy(false); return; }
-    await supabase.from('load_events').insert({ load_id: job.id, type, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
+    // Saved on the phone first, so it also works without signal; the time is the moment of the tap.
+    const r = await send(uid, 'step', { load_id: job.id, status, type, lat: pos?.lat ?? null, lng: pos?.lng ?? null }, [], 8000);
+    if (r.error) setErr(`Could not send. ${r.error}`);
+    else if (r.sent && r.result === 'stale') setErr('This job had already moved on. Showing the latest.');
     await refresh();
     setBusy(false);
   }

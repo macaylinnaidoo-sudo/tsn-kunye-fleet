@@ -250,3 +250,12 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - `fuel_summary(company, from, to)`: litres, spend, average price, real L/100km between full tanks against the truck's planned figure
   (flagged at 15% or more over), and fills to check (over 1,000 L or a price far above the official diesel price).
 - No edge function or secret. Tests: `supabase/tests/fuel_log_test.sql`.
+
+## Driver offline mode
+- Migration `20261229000000_driver_offline.sql` (after fuel log): `received_at` on job events, issues, checks, shifts and PODs;
+  `load_events.client_ref`; the phone's times are kept within limits (never in the future, at most 3 days back, a job step never
+  before the previous one); drivers can only move a job forward; `driver_step()` sends a job step and is safe to repeat.
+- The site build that carries this needs the migration first (the driver app calls `driver_step`).
+- The service worker (`public/sw.js`) now keeps a copy of the app so it opens with no signal. The page is still fetched fresh
+  whenever there is signal, so deploys are picked up as before.
+- Tests: `supabase/tests/driver_offline_test.sql`; browser check with the network cut: project files `fleet-web/offline/offline.mjs`.

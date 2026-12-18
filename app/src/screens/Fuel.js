@@ -1,7 +1,8 @@
 // Driver: log a diesel fill with the slip photo. The odometer also feeds the maintenance schedule.
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, uploadPhoto, C } from '../lib';
+import { supabase, C } from '../lib';
+import { send, remember, recall } from '../outbox';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { takePhoto } from './Check';
 import { Icon } from '../icons';
@@ -22,9 +23,12 @@ export default function Fuel({ uid, profile, job, shift, go }) {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    supabase.from('trucks').select('id, reg').eq('company_id', profile.company_id).order('reg').then(({ data }) => {
-      setTrucks(data ?? []);
-      if (!truck && data?.length === 1) setTruck(data[0].id);
+    // Without signal, the truck list this phone saw last.
+    supabase.from('trucks').select('id, reg').eq('company_id', profile.company_id).order('reg').then(async ({ data, error }) => {
+      const list = error ? ((await recall(`trucks-${profile.company_id}`)) ?? []) : (data ?? []);
+      if (!error) remember(`trucks-${profile.company_id}`, list);
+      setTrucks(list);
+      if (!truck && list.length === 1) setTruck(list[0].id);
     });
   }, [profile.company_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -36,15 +40,12 @@ export default function Fuel({ uid, profile, job, shift, go }) {
     if (k != null && (!Number.isInteger(k) || k < 0)) return setErr('Type the odometer as whole kilometres, like 121500.');
     setBusy(true); setErr('');
     try {
-      const slip_path = slip ? await uploadPhoto(uid, slip, 'fuel-slip') : null;
-      const { error } = await supabase.from('fuel_fills').insert({
-        company_id: profile.company_id, truck_id: truck, driver_id: uid, litres: l, amount: a, odometer_km: k,
-        station: station.trim() || null, full_tank: full, slip_path, source: 'driver'
-      });
-      if (error) throw error;
-      setDone(true);
-    } catch {
-      setErr('Could not save. Check your signal and try again.');
+      const r = await send(uid, 'fuel', { company_id: profile.company_id, truck_id: truck, litres: l, amount: a, odometer_km: k, station: station.trim(), full_tank: full },
+        slip ? [{ key: 'slip', label: 'fuel-slip', asset: slip }] : [], 20000);
+      if (r.error) throw new Error(r.error);
+      setDone(r.queued ? 'queued' : 'sent');
+    } catch (e) {
+      setErr(`Could not save. ${e.message}`);
     } finally { setBusy(false); }
   }
 
@@ -52,8 +53,8 @@ export default function Fuel({ uid, profile, job, shift, go }) {
     return (
       <>
         <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
-          <H style={{ color: C.ok }}>Fill saved</H>
-          <Text style={{ fontSize: 17, color: C.ok }}>Your control room has it{slip ? ', with the slip' : ''}.</Text>
+          <H style={{ color: C.ok }}>{done === 'queued' ? 'Fill saved on this phone' : 'Fill saved'}</H>
+          <Text style={{ fontSize: 17, color: C.ok }}>{done === 'queued' ? 'No signal right now. It sends by itself when you have signal.' : `Your control room has it${slip ? ', with the slip' : ''}.`}</Text>
         </Card>
         <Btn title="Back" onPress={() => go(job ? 'job' : 'home')} />
       </>

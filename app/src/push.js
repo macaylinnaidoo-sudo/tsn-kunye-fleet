@@ -6,7 +6,6 @@ import { supabase } from './lib';
 import { registerWorker } from './permissions';
 
 const WEB = Platform.OS === 'web' && typeof window !== 'undefined';
-const KEY = process.env.EXPO_PUBLIC_VAPID_KEY ?? '';
 
 function keyBytes(b64) {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
@@ -14,7 +13,16 @@ function keyBytes(b64) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
-export const pushSupported = () => WEB && !!KEY && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const pushSupported = () => WEB && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+// The server's public Web Push key (made by the push function the first time it runs).
+let key = null;
+async function publicKey() {
+  if (key) return key;
+  const { data } = await supabase.rpc('push_public_key');
+  key = data || null;
+  return key;
+}
 
 // Makes sure this browser is subscribed for the signed-in person. Safe to call often: it only asks the
 // database when something changed. Never asks for permission itself (the permissions screen does that).
@@ -25,7 +33,11 @@ export async function ensurePush(userId) {
     if (!reg?.pushManager) return false;
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) });
+    if (!sub) {
+      const k = await publicKey();
+      if (!k) return false;   // push not switched on yet on the server
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(k) });
+    }
     const j = sub.toJSON();
     const mark = `${userId}|${j.endpoint}`;
     if (localStorage.getItem('tsn-push') === mark) return true;

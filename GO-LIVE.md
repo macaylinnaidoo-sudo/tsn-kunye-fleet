@@ -199,12 +199,13 @@ Tests: `supabase/tests/client_invoicing_test.sql` (via run_local.sh).
 Free: Web Push for the website and home-screen app. Store app (Expo push tokens) is supported by the server side;
 the app registers them once expo-notifications is added to the store build.
 
-1. Make a VAPID key pair once (`npx web-push generate-vapid-keys`). Keep the private key out of the repo.
-2. Supabase function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET` (any long random text).
-3. Deploy the `push` edge function with Verify JWT OFF (the PUSH_SECRET header protects it).
-4. Turn on the `pg_net` extension (Database, Extensions), run `20261220000000_push_notifications.sql`, then:
-   `update push_config set function_url = 'https://<project>.supabase.co/functions/v1/push', secret = '<PUSH_SECRET>';`
-5. Build the site with `EXPO_PUBLIC_VAPID_KEY=<public key>` in app/.env.
+Nobody types a key: the database makes the shared secret, and the push function makes the Web Push keys the first
+time it runs (both kept in the server-only push_config table).
+1. Turn on the `pg_net` extension, then run `20261220000000_push_notifications.sql`.
+2. Deploy the `push` edge function with Verify JWT OFF (the shared secret header protects it), and call it once so
+   it makes its keys (it answers "Not allowed", which is fine).
+3. `update push_config set function_url = 'https://<project>.supabase.co/functions/v1/push';`
+4. Build the site as usual.
 
 Who is told: drivers (new job, job cancelled, messages, calls); control room and company admin (new booking,
 delivery disputed, POD approved and ready to invoice, driver alerts, messages, calls, booking cancelled);

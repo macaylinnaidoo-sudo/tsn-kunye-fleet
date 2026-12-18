@@ -1,25 +1,40 @@
 // Sends push notifications from the notifications outbox to people's phones and browsers.
 //
-// Called by the database (notify_users() through pg_net) with header x-push-secret = PUSH_SECRET and { ids: [...] }.
+// Called by the database (notify_users() through pg_net) with header x-push-secret = push_config.secret and { ids: [...] }.
 // Also callable the same way with {} to send anything still unsent from the last hour (catch-up).
 // Verify JWT OFF: the shared secret protects it.
 //
-// Secrets: PUSH_SECRET (same value as push_config.secret), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
-// optional VAPID_SUBJECT (default mailto:noreply@tsnkunye.co.za). Web Push and Expo push are both free.
+// No secrets to set by hand: the shared secret lives in push_config, and the Web Push (VAPID) keys are made here the
+// first time the function runs and kept in push_config. Optional VAPID_SUBJECT (default mailto:noreply@tsnkunye.co.za).
+// Web Push and Expo push are both free.
 // Notifications marked email (document expiry reminders) also go by email from noreply@ when SMTP_PASS is set.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const SECRET = Deno.env.get('PUSH_SECRET') ?? '';
-const PUB = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
-const PRIV = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
-if (PUB && PRIV) webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'mailto:noreply@tsnkunye.co.za', PUB, PRIV);
+
+let cfg: { secret: string; vapid_public: string; vapid_private: string } | null = null;
+async function config() {
+  if (cfg) return cfg;
+  const { data, error } = await db.from('push_config').select('secret, vapid_public, vapid_private').eq('id', 1).single();
+  if (error) throw new Error(error.message);
+  if (!data.vapid_public || !data.vapid_private) {
+    const k = webpush.generateVAPIDKeys();
+    // Only fills empty keys, so two cold starts at once cannot end up with different keys.
+    await db.from('push_config').update({ vapid_public: k.publicKey, vapid_private: k.privateKey }).eq('id', 1).is('vapid_public', null);
+    const again = await db.from('push_config').select('secret, vapid_public, vapid_private').eq('id', 1).single();
+    Object.assign(data, again.data);
+  }
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'mailto:noreply@tsnkunye.co.za', data.vapid_public, data.vapid_private);
+  cfg = data;
+  return cfg;
+}
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
-  if (!SECRET || req.headers.get('x-push-secret') !== SECRET) return json({ error: 'Not allowed' }, 403);
+  const c = await config();
+  if (req.headers.get('x-push-secret') !== c.secret) return json({ error: 'Not allowed' }, 403);
   const body = await req.json().catch(() => ({}));
   let q = db.from('notifications').select('*').is('sent_at', null).limit(500);
   q = Array.isArray(body.ids) && body.ids.length ? q.in('id', body.ids.slice(0, 500)) : q.gte('created_at', new Date(Date.now() - 3600e3).toISOString());
@@ -37,7 +52,6 @@ Deno.serve(async (req) => {
     const payload = { title: n.title, body: n.body, tag: n.tag ?? `n-${n.id}`, url: n.url ?? '/' };
     for (const s of (subs ?? []).filter((x) => x.user_id === n.user_id)) {
       if (s.kind === 'expo') { expo.push({ to: s.endpoint, title: n.title, body: n.body, sound: 'default', data: { url: payload.url } }); expoSub.push(s); continue; }
-      if (!PUB || !PRIV) continue;
       try {
         // Urgent so phones wake for jobs and calls; 1 hour life, a stale call alert is useless.
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });

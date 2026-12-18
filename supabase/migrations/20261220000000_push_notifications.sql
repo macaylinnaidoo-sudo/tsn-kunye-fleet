@@ -43,14 +43,24 @@ alter table public.notifications enable row level security;
 drop policy if exists notifications_own on public.notifications;
 create policy notifications_own on public.notifications for select to authenticated using (user_id = auth.uid());
 
--- Where the push function lives and its shared secret. Server only: RLS on, no policies. Filled in at go-live.
+-- Where the push function lives, the shared secret between database and function, and the Web Push (VAPID) keys.
+-- Server only: RLS on, no policies. Nobody types these: the secret is made here, the VAPID keys by the push function
+-- the first time it runs, and function_url is set at go-live.
 create table if not exists public.push_config (
   id int primary key default 1 check (id = 1),
   function_url text,
-  secret text
+  secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  vapid_public text,
+  vapid_private text
 );
 insert into public.push_config default values on conflict do nothing;
 alter table public.push_config enable row level security;
+
+-- The public half of the VAPID key, which browsers need to subscribe. Not secret.
+create or replace function public.push_public_key() returns text
+language sql stable security definer set search_path = public as $$ select vapid_public from push_config where id = 1 $$;
+revoke all on function public.push_public_key() from public, anon;
+grant execute on function public.push_public_key() to authenticated;
 
 -- ---------- Registering a phone ----------
 -- A shared phone may move between logins: the subscription always belongs to whoever registered it last.
@@ -119,7 +129,7 @@ begin
   select array_agg(id) into ids from ins;
   if ids is null then return; end if;
   select * into cfg from push_config where id = 1;
-  if cfg.function_url is null or cfg.secret is null then return; end if;
+  if cfg.function_url is null then return; end if;
   if not exists (select 1 from pg_extension where extname = 'pg_net') then return; end if;
   begin
     perform net.http_post(url := cfg.function_url, body := jsonb_build_object('ids', to_jsonb(ids)),

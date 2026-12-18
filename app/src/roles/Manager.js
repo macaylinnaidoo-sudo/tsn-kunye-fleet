@@ -10,9 +10,10 @@ import { ControlBody } from './Control';
 import { Overview, Reports, PeriodPicker, useCompanyReport } from '../components/Analytics';
 import Team from '../components/Team';
 import Invoices from '../components/Invoices';
+import Activity from '../components/Activity';
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
 
-const TITLES = { figures: 'Figures', ops: 'Control room', invoices: 'Invoices', reports: 'Reports', team: 'Team' };
+const TITLES = { figures: 'Figures', ops: 'Control room', invoices: 'Invoices', reports: 'Reports', team: 'Team', activity: 'Activity' };
 
 export default function Manager({ profile, Shell }) {
   const [tab, setTab] = useState('figures');
@@ -39,13 +40,14 @@ export default function Manager({ profile, Shell }) {
         </View>
       )}
       {hideHead ? null : <BillingBanner b={b} onOpen={() => setBilling(true)} />}
-      <Tabs bottom value={tab} onChange={setTab} tabs={[['figures', 'Figures'], ['ops', 'Control room'], ['invoices', 'Invoices'], ['reports', 'Reports'], ['team', 'Team']]} />
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['figures', 'Figures'], ['ops', 'Control room'], ['invoices', 'Invoices'], ['reports', 'Reports'], ['team', 'Team'], ['activity', 'Activity']]} />
       {tab === 'figures' || tab === 'reports' ? <PeriodPicker value={period} onChange={setPeriod} /> : null}
       {tab === 'figures' && <Overview data={data} onOpenReports={() => setTab('reports')} />}
       {tab === 'reports' && <Reports data={data} />}
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} onDetail={setDetail} />}
       {tab === 'invoices' && <Invoices company={profile.companies} onDetail={setDetail} />}
       {tab === 'team' && <Team profile={profile} />}
+      {tab === 'activity' && <Activity />}
     </Shell>
   );
 }

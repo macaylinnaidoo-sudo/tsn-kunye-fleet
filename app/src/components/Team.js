@@ -123,6 +123,13 @@ function PersonCard({ p, me, blocked, onChanged, onIssued }) {
               <Btn title={blocked ? 'Yes, unblock' : 'Yes, block'} busy={busy} onPress={() => run({ action: 'disable', enable: blocked })} />
               <Btn title="Cancel" kind="ghost" onPress={() => setAsk(null)} />
             </Card>
+          ) : ask === 'mfa' ? (
+            <Card style={{ gap: 8 }}>
+              <Text style={{ fontWeight: '700', color: C.ink }}>Reset {p.full_name || 'their'} two-step login?</Text>
+              <L>Use this when an admin lost their phone. At their next sign-in they set up their authenticator app again.</L>
+              <Btn title="Yes, reset two-step login" busy={busy} onPress={() => run({ action: 'reset_mfa' }, () => setOk('Done. They set it up again at their next sign-in.'))} />
+              <Btn title="Cancel" kind="ghost" onPress={() => setAsk(null)} />
+            </Card>
           ) : ask === 'role' ? (
             <Card style={{ gap: 8 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{p.role === 'manager' ? 'Make them control room only?' : 'Make them an admin?'}</Text>
@@ -135,6 +142,7 @@ function PersonCard({ p, me, blocked, onChanged, onIssued }) {
               <Btn title="Reset password" kind="secondary" onPress={() => setAsk('reset')} />
               {!self && office ? <Btn title={p.role === 'manager' ? 'Make control room' : 'Make admin'} kind="secondary" onPress={() => setAsk('role')} /> : null}
               {!self ? <Btn title={blocked ? 'Unblock login' : 'Block login'} kind="ghost" onPress={() => setAsk('block')} /> : null}
+              {!self && p.role === 'manager' ? <Btn title="Reset two-step login" kind="ghost" onPress={() => setAsk('mfa')} /> : null}
             </View>
           )}
           <ErrorText text={err} />

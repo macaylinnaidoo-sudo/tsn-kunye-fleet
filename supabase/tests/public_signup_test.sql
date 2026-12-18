@@ -12,7 +12,7 @@ create or replace function public.t_true(name text, q text) returns void languag
 declare v boolean; begin execute q into v; insert into public.t_results(name, ok, detail) values (name, coalesce(v,false), 'got ' || coalesce(v::text,'null'));
 exception when others then insert into public.t_results(name, ok, detail) values (name, false, sqlerrm); end $$;
 create or replace function public.t_cust() returns uuid language sql security definer as $$ select id from public.customers limit 1 $$;
-grant execute on all functions in schema public to authenticated;
+grant execute on function public.t_ok(text, text), public.t_fail(text, text), public.t_true(text, text), public.t_cust() to authenticated;
 
 -- fixtures (as superuser)
 insert into auth.users (id, email, email_confirmed_at) values

@@ -22,7 +22,7 @@ create table if not exists public.reminder_runs (
 alter table public.reminder_runs enable row level security;         -- server only
 
 create or replace function public.reminder_stage(d int) returns int
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case when d between 15 and 30 then 30 when d between 8 and 14 then 14 when d between 2 and 7 then 7
               when d = 1 then 1 when d <= 0 then greatest(-8, -((-d) / 7)) end
 $$;
@@ -85,5 +85,6 @@ begin
   end loop;
   return n;
 end $$;
+revoke all on function public.reminder_stage(int) from public, anon;
 revoke all on function public.document_reminders_run(uuid) from public, anon;
 grant execute on function public.document_reminders_run(uuid) to authenticated;

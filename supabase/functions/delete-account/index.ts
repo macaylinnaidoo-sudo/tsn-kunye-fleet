@@ -4,8 +4,11 @@
 // carry their name, phone or login. Deploy with "Verify JWT" ON: only a signed-in user can call it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// Browsers may only call this from the TSNK Fleet website. The ALLOWED_ORIGIN function secret overrides it (e.g. for local testing).
+const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? 'https://fleet.tsnkunye.co.za';
 const cors = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
@@ -71,6 +74,11 @@ Deno.serve(async (req) => {
       const soft = await db.auth.admin.deleteUser(id, true);
       if (soft.error) return json({ error: 'We could not delete your login. Email us and we will do it for you.' }, 500);
     }
+    // Audit log: record that the person deleted their own account (no personal details kept).
+    await db.from('audit_log').insert({
+      actor: id, actor_role: me?.role ?? null, company_id: me?.company_id ?? null,
+      action: 'account_deleted', target_type: 'login', target_id: id, details: { by: 'self' }
+    }).then(() => {}, () => {});
     return json({ ok: true });
   } catch (e) {
     return json({ error: String(e) }, 500);

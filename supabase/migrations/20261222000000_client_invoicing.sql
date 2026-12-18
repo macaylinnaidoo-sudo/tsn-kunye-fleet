@@ -405,3 +405,6 @@ begin
 end $$;
 revoke all on function public.client_balances() from public, anon;
 grant execute on function public.client_balances() to authenticated;
+
+-- Trigger functions are never called directly.
+revoke all on function public.guard_load_invoice() from public, anon, authenticated;

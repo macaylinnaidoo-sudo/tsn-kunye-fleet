@@ -239,3 +239,7 @@ begin
 end $$;
 drop trigger if exists client_invoices_push on public.client_invoices;
 create trigger client_invoices_push after insert on public.client_invoices for each row execute function public.push_on_invoice();
+
+-- Trigger functions are never called directly.
+revoke all on function public.push_on_load(), public.push_on_issue(), public.push_on_message(), public.push_on_call(),
+  public.push_on_invoice() from public, anon, authenticated;

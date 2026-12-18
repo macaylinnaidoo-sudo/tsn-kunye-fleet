@@ -4,8 +4,11 @@
 //  * Control room (role 'dispatcher'): adds its own drivers and resets their passwords.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// Browsers may only call this from the TSNK Fleet website. The ALLOWED_ORIGIN function secret overrides it (e.g. for local testing).
+const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? 'https://fleet.tsnkunye.co.za';
 const cors = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
@@ -35,6 +38,15 @@ function tempPassword(): string {
   return Array.from(bytes, (b) => chars[b % chars.length]).join('');
 }
 
+// The assurance level of the caller's session, read from the access token (already checked by getUser above).
+function sessionAal(req: Request): string | null {
+  try {
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4))).aal ?? null;
+  } catch { return null; }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -46,6 +58,29 @@ Deno.serve(async (req) => {
     const { data: me } = await userDb.from('profiles').select('role, company_id').eq('id', user.id).single();
     const body = await req.json();
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+    // Two-step login: platform admins and company admins who have set up an authenticator app must have
+    // entered its code in this session (aal2) before they can manage logins. REQUIRE_ADMIN_MFA=1 makes it
+    // compulsory for them even before they set one up.
+    if (me?.role === 'admin' || me?.role === 'manager') {
+      const hasFactor = (user.factors ?? []).some((f: { status?: string }) => f.status === 'verified');
+      if ((hasFactor || Deno.env.get('REQUIRE_ADMIN_MFA') === '1') && sessionAal(req) !== 'aal2') {
+        return json({ error: 'Enter the code from your authenticator app first (sign out and in again if you are not asked).' }, 403);
+      }
+    }
+
+    // Audit log: who did what to which login. Never blocks the action if the log write fails.
+    const audit = async (action: string, targetId: string | null, details: Record<string, unknown> = {}) => {
+      try {
+        const { data: t } = targetId ? await db.from('profiles').select('full_name, company_id').eq('id', targetId).maybeSingle() : { data: null };
+        const { data: actor } = await db.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
+        await db.from('audit_log').insert({
+          actor: user.id, actor_name: actor?.full_name ?? null, actor_role: me?.role ?? null,
+          company_id: t?.company_id ?? (details.company_id as string | undefined) ?? me?.company_id ?? null,
+          action, target_type: 'login', target_id: targetId, target_name: t?.full_name ?? null, details
+        });
+      } catch (_) { /* logged in function logs only */ }
+    };
 
     // A transporter's control room may add drivers to its own company and reset its own drivers' passwords.
     if (me?.role === 'dispatcher' && me.company_id) {
@@ -68,12 +103,12 @@ Deno.serve(async (req) => {
         if (!COMPANY_ROLES.includes(String(body.role))) return json({ error: 'You can add control room, company admin and driver logins' }, 403);
         body.company_id = me.company_id;
         if (body.role === 'driver') body.email = '';
-      } else if (['reset', 'disable', 'update', 'set_role'].includes(body.action)) {
+      } else if (['reset', 'disable', 'update', 'set_role', 'reset_mfa'].includes(body.action)) {
         const { data: target } = await db.from('profiles').select('role, company_id').eq('id', body.id).maybeSingle();
         if (!target || target.company_id !== me.company_id || !COMPANY_ROLES.includes(target.role)) {
           return json({ error: 'You can only manage people in your own company' }, 403);
         }
-        if (body.id === user.id && ['disable', 'set_role'].includes(body.action)) return json({ error: 'You cannot change your own access. Ask another company admin.' }, 403);
+        if (body.id === user.id && ['disable', 'set_role', 'reset_mfa'].includes(body.action)) return json({ error: 'You cannot change your own access. Ask another company admin.' }, 403);
         if (body.action === 'set_role') {
           if (!['manager', 'dispatcher'].includes(String(body.role)) || target.role === 'driver') {
             return json({ error: 'Office logins can be control room or company admin. Drivers stay drivers.' }, 400);
@@ -115,6 +150,7 @@ Deno.serve(async (req) => {
           await db.auth.admin.deleteUser(data.user.id);
           return json({ error: profileErr.message }, 400);
         }
+        await audit('login_created', data.user.id, { role, sign_in: 'cell number' });
         return json({ id: data.user.id, phone, password });
       }
 
@@ -127,6 +163,7 @@ Deno.serve(async (req) => {
         await db.auth.admin.deleteUser(data.user.id);
         return json({ error: profileErr.message }, 400);
       }
+      await audit('login_created', data.user.id, { role, email });
       return json({ id: data.user.id, email, password });
     }
 
@@ -136,6 +173,7 @@ Deno.serve(async (req) => {
       const password = tempPassword();
       const { error } = await db.auth.admin.updateUserById(body.id, { password });
       if (error) return json({ error: error.message }, 400);
+      await audit('password_reset', body.id);
       return json({ password });
     }
 
@@ -165,6 +203,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await db.from('profiles').update(rec).eq('id', body.id);
       if (error) return json({ error: error.message }, 400);
+      await audit('login_details_changed', body.id, { fields: Object.keys(rec) });
       return json({ ok: true });
     }
 
@@ -172,8 +211,10 @@ Deno.serve(async (req) => {
     if (body.action === 'set_role') {
       const role = String(body.role ?? '');
       if (!ROLES.includes(role) || role === 'pending') return json({ error: 'Unknown role' }, 400);
+      const { data: before } = await db.from('profiles').select('role').eq('id', body.id).maybeSingle();
       const { error } = await db.from('profiles').update({ role }).eq('id', body.id);
       if (error) return json({ error: error.message }, 400);
+      await audit('role_changed', body.id, { from: before?.role ?? null, to: role });
       return json({ ok: true });
     }
 
@@ -191,9 +232,23 @@ Deno.serve(async (req) => {
       return json({ blocked });
     }
 
+    // Lost phone: remove a person's authenticator so they set up a new one at their next sign-in.
+    if (body.action === 'reset_mfa') {
+      if (body.id === user.id) return json({ error: 'Ask another admin to reset your own two-step login.' }, 403);
+      const { data: f, error: le } = await db.auth.admin.mfa.listFactors({ userId: body.id });
+      if (le) return json({ error: le.message }, 400);
+      for (const factor of f?.factors ?? []) {
+        const { error } = await db.auth.admin.mfa.deleteFactor({ id: factor.id, userId: body.id });
+        if (error) return json({ error: error.message }, 400);
+      }
+      await audit('mfa_reset', body.id, { removed: (f?.factors ?? []).length });
+      return json({ ok: true, removed: (f?.factors ?? []).length });
+    }
+
     if (body.action === 'disable') {
       const { error } = await db.auth.admin.updateUserById(body.id, { ban_duration: body.enable ? 'none' : '876000h' });
       if (error) return json({ error: error.message }, 400);
+      await audit(body.enable ? 'login_unblocked' : 'login_blocked', body.id);
       return json({ ok: true });
     }
 

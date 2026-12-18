@@ -275,3 +275,10 @@ Tests: `supabase/tests/document_reminders_test.sql`.
   secret `TRACK_ORIGINS` (default https://fleet.tsnkunye.co.za) for the allowed page origin.
 - The page is the normal site at `/track/<token>`; the site's `.htaccess` already sends unknown paths to the app.
 - Tests: `supabase/tests/tracking_link_test.sql`; browser checks in project files `fleet-web/multi-stop/stops.mjs`.
+
+## Incidents and fines
+- Migration `20270101000000_incidents_and_fines.sql` (after the tracking link): `fines` (driver found from the shift or load on that truck
+  at the time), `incidents` (police case, insurer, claim, costs, photos, can start from a driver's issue report), `fines_reminders_run()`.
+- No edge function or secret. The control room sends fine reminders when it opens the app. Optional daily run with pg_cron:
+  `select cron.schedule('fine-reminders', '30 5 * * *', 'select public.fines_reminders_run()');`
+- Tests: `supabase/tests/incidents_fines_test.sql`; browser checks in project files `fleet-web/multi-stop/stops.mjs`.

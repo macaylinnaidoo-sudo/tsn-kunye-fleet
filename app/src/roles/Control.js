@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { supabase, C, timeOf, STORE_APP } from '../lib';
+import { supabase, notify, C, timeOf, STORE_APP } from '../lib';
 import { alertUser } from '../permissions';
 import { usePullRefresh } from '../native';
 import { VoicePlayer } from '../components/VoiceNote';
@@ -21,6 +21,7 @@ const CHECK_LABEL = Object.fromEntries(CHECK_ITEMS);
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
 import Invoices from '../components/Invoices';
 import Repeats from '../components/Repeats';
+import { ISSUE_TO_INCIDENT } from '../components/Incidents';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -77,6 +78,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
     if (!myCompany) return;
     supabase.rpc('document_reminders_run').then(() => {}, () => {});
     supabase.rpc('maintenance_reminders_run').then(() => {}, () => {});
+    supabase.rpc('fines_reminders_run').then(() => {}, () => {});
     // Repeating loads: book the coming week (each day only once).
     supabase.rpc('repeat_loads_run').then(({ data }) => { if (data) refresh(); }, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,6 +109,15 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   }, [refresh, profile.id]);
 
   usePullRefresh(refresh);
+  // A driver's report becomes an incident to follow up (police case, insurance claim, costs), under Fleet.
+  async function openIncident(i) {
+    const truck = loads.find((l) => l.id === i.load_id)?.truck_id ?? null;
+    const { error } = await supabase.from('incidents').insert({ company_id: myCompany.id, kind: ISSUE_TO_INCIDENT[i.kind] ?? 'other', happened_at: i.created_at,
+      driver_id: i.driver_id, load_id: i.load_id ?? null, truck_id: truck, issue_id: i.id, lat: i.lat, lng: i.lng,
+      description: `${i.kind}${i.note ? `: ${i.note}` : ''}`, photos: i.photo_path ? [i.photo_path] : [] });
+    if (error) return notify(error.code === '23505' ? 'Already opened' : 'Could not open the incident', error.code === '23505' ? 'This report already has an incident under Fleet, Incidents and fines.' : error.message);
+    notify('Incident opened', 'Add the police case, insurance claim and costs under Fleet, Incidents and fines.');
+  }
   // Lets the page hide its title while a load is open, so the load reads as its own screen.
   useEffect(() => { onDetail?.(!!open || chatOpen); }, [open, chatOpen, onDetail]);
 
@@ -173,6 +184,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
                 <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />
+                {myCompany && <Btn title="Open an incident" kind="secondary" onPress={() => openIncident(i)} />}
               </View>
             </Card>
           ))}

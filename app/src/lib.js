@@ -129,6 +129,20 @@ export function metres(aLat, aLng, bLat, bLng) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// Straight line x 1.3, the same estimate the database uses when no road route is known.
+export function estimateKm(a, b) { return Math.round((metres(a.lat, a.lng, b.lat, b.lng) / 1000) * 1.3 * 10) / 10; }
+
+// "312 km by road for trucks, about 4 h 10 min" and similar, from a load's distance_source.
+export function distanceText(km, source, minutes) {
+  const k = `${Number(km).toLocaleString('en-ZA')} km`;
+  const time = minutes ? `, about ${minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`} driving` : '';
+  if (source === 'truck' || source === 'ors') return `${k} by road on a truck route${time}`;
+  if (source === 'car') return `${k} by road${time}`;
+  if (source === 'manual') return `${k} (set by the control room)`;
+  if (source === 'estimate') return `About ${k} (estimate: road route not found)`;
+  return `About ${k} by road`;
+}
+
 export function hms(secs) {
   const s = Math.max(0, Math.floor(secs));
   const p = (n) => String(n).padStart(2, '0');

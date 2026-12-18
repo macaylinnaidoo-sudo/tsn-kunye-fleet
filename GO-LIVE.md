@@ -222,3 +222,12 @@ go by email (needs `SMTP_PASS` on the `push` function). It runs when the office 
 Optional daily run for companies nobody opens that day (needs the pg_cron extension):
 `select cron.schedule('document-reminders', '0 5 * * *', 'select public.document_reminders_run()');` (05:00 UTC = 07:00 SAST).
 Tests: `supabase/tests/document_reminders_test.sql`.
+
+## Road distance (dependable km for quotes)
+- Migration `20261225000000_road_distance.sql`: `route_cache` (server only), `loads.distance_source` and `loads.duration_min`.
+  The price trigger now takes the distance from `route_cache`, never from the app. No cached route: straight line x 1.3, marked "estimate".
+  The control room may correct a distance by hand (within 0.95x to 3x the straight line); it shows as "set by the control room".
+- Deploy edge function `route` with "Verify JWT" ON. It tries, in order: Valhalla truck route (FOSSGIS public server, free),
+  OpenRouteService heavy vehicle route (only if the `ORS_API_KEY` secret is set; free account, 2,000 routes a day), then OSRM car route.
+  Each lane is looked up once and cached, so the public servers are hardly used.
+- Then build and upload the site as usual.

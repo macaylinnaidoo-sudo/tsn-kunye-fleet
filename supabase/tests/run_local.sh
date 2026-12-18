@@ -14,3 +14,4 @@ psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/audit_log_test.sql 2>&
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/client_invoicing_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/push_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"
 psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/document_reminders_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"
+psql -h /tmp/pg -U postgres -d fleet -q -f supabase/tests/road_distance_test.sql 2>&1 | grep -E "FAIL|passed|^ +[0-9]+ +\|" | grep -vE "PASS"

@@ -1,6 +1,6 @@
 import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { supabase, C, FONT, notify, inviteCustomer } from '../lib';
+import { supabase, C, FONT, notify, inviteCustomer, estimateKm, distanceText } from '../lib';
 import { Btn, Card, ErrorText, Field, L, PillButton, Pills } from '../ui';
 import { ADD_WAYS } from './Customers';
 import MapPicker from './MapPicker';
@@ -80,6 +80,7 @@ export default function LoadForm({ mode, profile, onDone }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [km, setKm] = useState(null);
+  const [route, setRoute] = useState(null);  // { km, minutes, source } from the route function
   const [quote, setQuote] = useState(null);   // { price, rate_note } or {} when no rate is set
   const [agreed, setAgreed] = useState('');
   // Control room only: its own customers, who are not on the platform.
@@ -89,24 +90,20 @@ export default function LoadForm({ mode, profile, onDone }) {
   const [newCust, setNewCust] = useState(null);         // { name, contact_name, phone, email } while adding one
   const billTo = other || customer || (newCust?.name?.trim() ? 'new' : null);
 
-  // Road distance (free OSRM router; falls back to 1.3x the straight line), then the transporter's price.
+  // Road distance from the server (truck route, then car route, kept in a cache). The database uses the same
+  // cached figure for the price, so what is shown here is what gets saved. Straight line x 1.3 if the routers fail.
   useEffect(() => {
-    setKm(null); setQuote(null);
+    setKm(null); setRoute(null); setQuote(null);
     if (!pickup || !drop) return undefined;
     let live = true;
     const t = setTimeout(async () => {
-      let d = null;
+      let r = null;
       try {
-        const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${drop.lng},${drop.lat}?overview=false`);
-        const j = await r.json();
-        d = j.routes?.[0]?.distance ? Math.round(j.routes[0].distance / 100) / 10 : null;
-      } catch { d = null; }
-      if (d == null) {
-        const R = 6371, rad = (x) => (x * Math.PI) / 180;
-        const a = Math.sin(rad(drop.lat - pickup.lat) / 2) ** 2 + Math.cos(rad(pickup.lat)) * Math.cos(rad(drop.lat)) * Math.sin(rad(drop.lng - pickup.lng) / 2) ** 2;
-        d = Math.round(R * 2 * Math.asin(Math.sqrt(a)) * 1.3 * 10) / 10;
-      }
-      if (live) setKm(d);
+        const { data } = await supabase.functions.invoke('route', { body: { pickup: { lat: pickup.lat, lng: pickup.lng }, drop: { lat: drop.lat, lng: drop.lng } } });
+        if (data?.km > 0) r = data;
+      } catch { r = null; }
+      if (!r) r = { km: estimateKm(pickup, drop), minutes: null, source: 'estimate' };
+      if (live) { setKm(r.km); setRoute(r); }
     }, 400);
     return () => { live = false; clearTimeout(t); };
   }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng]);
@@ -172,7 +169,7 @@ export default function LoadForm({ mode, profile, onDone }) {
       customer_id: own ? customer_id : null,
       goods: goods.trim(), weight_t: weight ? Number(weight) : null, po_number: po.trim() || null, notes: notes.trim() || null,
       pickup_name: pickup.name, pickup_lat: pickup.lat, pickup_lng: pickup.lng,
-      drop_name: drop.name, drop_lat: drop.lat, drop_lng: drop.lng, pickup_at, status: 'requested', distance_km: km
+      drop_name: drop.name, drop_lat: drop.lat, drop_lng: drop.lng, pickup_at, status: 'requested'
     };
     if (mode !== 'client' && agreed.trim()) {
       const p = Number(agreed.replace(/\s/g, '').replace(',', '.'));
@@ -235,7 +232,7 @@ export default function LoadForm({ mode, profile, onDone }) {
       <Field label="Notes for the driver (optional)" value={notes} onChangeText={setNotes} placeholder="Gate code, loading bay, PPE" />
       {km != null && (
         <View style={{ gap: 4, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.rim, backgroundColor: 'rgba(255,255,255,0.6)' }}>
-          <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>About {km.toLocaleString('en-ZA')} km by road</Text>
+          <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>{distanceText(km, route?.source, route?.minutes)}</Text>
           {quote == null ? <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>Working out the price…</Text>
             : quote.price != null ? (
               <>

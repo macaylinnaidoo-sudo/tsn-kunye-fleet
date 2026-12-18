@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, C, timeOf, hms, confirmAction } from '../lib';
+import { supabase, C, timeOf, hms, confirmAction, distanceText } from '../lib';
 import { rand } from './RateCards';
 import { BackLink, Btn, Card, ErrorText, Field, H, L, Pill, PillButton, Skeleton, SkeletonList, Section } from '../ui';
 import { go, useBack, usePullRefresh } from '../native';
@@ -130,7 +130,7 @@ export default function LoadDetail({ id, profile, onBack }) {
       {ops && load.customer && (load.customer.contact_name || load.customer.phone || load.customer.email)
         ? <L>{[load.customer.contact_name, load.customer.phone, load.customer.email].filter(Boolean).join(' · ')}</L> : null}
       {profile?.role !== 'driver' && (load.quoted_price != null || load.distance_km != null) && (
-        <L>{[load.distance_km != null ? `${Number(load.distance_km).toLocaleString('en-ZA')} km` : null,
+        <L>{[load.distance_km != null ? distanceText(load.distance_km, load.distance_source, load.duration_min) : null,
           load.quoted_price != null ? `${rand(load.quoted_price)} excl. VAT (${load.price_note === 'Agreed price' ? 'agreed price' : load.price_note === 'Your agreed rate' ? 'client rate' : 'standard rate'})` : 'Price to be confirmed'].filter(Boolean).join(' · ')}</L>
       )}
 

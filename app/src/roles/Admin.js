@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { supabase, C, toE164, isValidPhone } from '../lib';
-import { Btn, Card, ErrorText, Field, H, L, Pill, Eyebrow, Pills } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L, Notice, Pill, Eyebrow, Pills } from '../ui';
 import { Tabs } from '../components/common';
 import { ControlBody } from './Control';
 import RateCards from '../components/RateCards';
@@ -11,6 +11,7 @@ import FuelPrices from '../components/FuelPrices';
 import Subscribers from './Subscribers';
 import Signups, { usePendingSignups } from './Signups';
 import CompanyAnalytics from '../components/Analytics';
+import Activity from '../components/Activity';
 
 // 'manager' is a transporter's own company admin. 'admin' is TSN Kunye staff, with every company.
 const ROLES = [['driver', 'Driver'], ['dispatcher', 'Control room'], ['manager', 'Company admin'], ['client', 'Client'], ['admin', 'TSN Kunye platform admin']];
@@ -24,13 +25,14 @@ export default function Admin({ profile, Shell }) {
       {detail && tab === 'ops' ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="TSN KUNYE · PLATFORM" /><H>Platform admin</H><L>All subscriber companies · signed in as {profile.full_name || 'admin'}</L></View>
       </View>}
-      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel']]} />
+      <Tabs bottom value={tab} onChange={setTab} tabs={[['ops', 'Operations'], ['signups', 'Sign-ups', waiting || ''], ['subs', 'Subscribers'], ['users', 'Users'], ['companies', 'Companies'], ['diesel', 'Diesel'], ['activity', 'Activity']]} />
       {tab === 'ops' && <ControlBody profile={profile} bottomTabs={false} onDetail={setDetail} />}
       {tab === 'signups' && <Signups />}
       {tab === 'subs' && <Subscribers />}
-      {tab === 'users' && <Users />}
+      {tab === 'users' && <Users profile={profile} />}
       {tab === 'companies' && <Companies profile={profile} />}
       {tab === 'diesel' && <FuelPrices />}
+      {tab === 'activity' && <Activity />}
     </Shell>
   );
 }
@@ -39,7 +41,7 @@ function Choice({ items, value, onChange }) {
   return <Pills items={items} value={value} onChange={onChange} />;
 }
 
-function Users() {
+function Users({ profile }) {
   const [people, setPeople] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [adding, setAdding] = useState(false);
@@ -48,6 +50,7 @@ function Users() {
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState(null);
   const [smsIds, setSmsIds] = useState(new Set());
+  const [note, setNote] = useState('');
 
   const refresh = useCallback(async () => {
     const [{ data: p }, { data: c }] = await Promise.all([
@@ -87,6 +90,12 @@ function Users() {
 
   async function reset(p) {
     try { const r = await call({ action: 'reset', id: p.id }); setIssued({ email: null, password: r.password, name: p.full_name }); }
+    catch (e) { setErr(e.message); }
+  }
+
+  async function resetMfa(p) {
+    setErr(''); setNote('');
+    try { const r = await call({ action: 'reset_mfa', id: p.id }); setNote(r.removed ? `${p.full_name || 'They'} will set up two-step login again at the next sign-in.` : `${p.full_name || 'They'} had no two-step login set up.`); }
     catch (e) { setErr(e.message); }
   }
 
@@ -137,6 +146,7 @@ function Users() {
         </Card>
       )}
       {!adding && <ErrorText text={err} />}
+      {!adding && note ? <Notice text={note} /> : null}
       {people.map((p) => (
         <Card key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <View style={{ flex: 1, minWidth: 180 }}>
@@ -146,6 +156,7 @@ function Users() {
           {!p.popia_consent_at && <Pill text="Not signed in yet" tone="mut" />}
           {p.role === 'dispatcher' ? <Btn title="Make company admin" kind="ghost" onPress={() => setRole(p, 'manager')} /> : null}
           {p.role === 'manager' ? <Btn title="Make control room" kind="ghost" onPress={() => setRole(p, 'dispatcher')} /> : null}
+          {['admin', 'manager'].includes(p.role) && p.id !== profile?.id ? <Btn title="Reset two-step" kind="ghost" onPress={() => resetMfa(p)} /> : null}
           {smsIds.has(p.id)
             ? <Pill text="Signs in by SMS code" tone="mut" />
             : <Btn title="Reset password" kind="secondary" onPress={() => reset(p)} />}

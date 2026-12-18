@@ -19,6 +19,7 @@ import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
 import { Register, FinishRegistration, AwaitingApproval, CustomerOnboarding } from './src/components/Signup';
 import { LegalPage, legalPath } from './src/components/Legal';
+import { useTwoStep, TwoStepCode, TwoStepSetup } from './src/components/TwoStep';
 
 const LEGAL = legalPath();
 const WEB = Platform.OS === 'web';
@@ -58,6 +59,8 @@ export default function App() {
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
+  // Two-step login for the platform admin and company admins (security assessment H1).
+  const [twoStep, recheckTwoStep] = useTwoStep(profile?.role, uid);
   // The phone's back button closes the Account page.
   useBack(account, () => setAccount(false));
 
@@ -69,6 +72,9 @@ export default function App() {
   // A new login from the register form: create the company once the email is confirmed.
   if (profile.role === 'pending' && session.user.user_metadata?.invite?.customer_id) return <Shell><CustomerOnboarding user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
+  if (twoStep === null) return <Boot text="Checking your login" />;
+  if (twoStep === 'code') return <Shell><TwoStepCode onDone={recheckTwoStep} /></Shell>;
+  if (twoStep === 'setup') return <Shell><TwoStepSetup onDone={recheckTwoStep} /></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => go(() => setAccount(false), 'back')} /></Shell>;
   if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;

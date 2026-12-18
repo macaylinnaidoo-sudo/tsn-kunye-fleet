@@ -115,7 +115,8 @@ const ICONS = {
   subs: ['M3 6h18v12H3z', 'M3 10h18', 'M6.5 14.5h4'],
   users: ['C12 8 4', 'M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6'],
   companies: ['M4 21V5.5l8-2.5v18', 'M12 21V9l8 2.5V21', 'M2.5 21h19', 'M7 8.5h2M7 12h2M7 15.5h2M15 14h2M15 17.5h2'],
-  diesel: ['M4.5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16', 'M3 21h13', 'M7 7.5h5', 'M14.5 9h2l3 3v6a1.5 1.5 0 0 1-3 0v-3h-2']
+  diesel: ['M4.5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16', 'M3 21h13', 'M7 7.5h5', 'M14.5 9h2l3 3v6a1.5 1.5 0 0 1-3 0v-3h-2'],
+  activity: ['C12 12 9', 'M12 7v5l3.2 2']
 };
 function TabIcon({ name, color, on }) {
   const parts = ICONS[name] ?? ['C12 12 8'];

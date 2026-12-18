@@ -162,9 +162,11 @@ export function Reports({ data }) {
   const co = (report.company ?? 'company').replace(/[^\w]+/g, '-');
   const stamp = fileStamp(range);
 
-  async function csv(name, text) { setMsg(''); await saveFile(`${co}-${name}-${stamp}.csv`, text); setMsg(WEB ? 'Downloaded. Open it in Excel or Google Sheets.' : ''); }
-  function pdf(html) {
-    setMsg('');
+  // Audit log: record each report download (who, which report, which period). Never blocks the download.
+  const logged = (name) => { supabase.rpc('log_event', { p_action: 'report_exported', p_details: { report: name, period: stamp } }).then(() => {}, () => {}); };
+  async function csv(name, text) { setMsg(''); logged(name); await saveFile(`${co}-${name}-${stamp}.csv`, text); setMsg(WEB ? 'Downloaded. Open it in Excel or Google Sheets.' : ''); }
+  function pdf(html, name) {
+    setMsg(''); logged(name);
     if (!openPrintable(html)) setMsg(WEB ? 'Your browser blocked the report window. Allow pop-ups for this site and try again.' : 'Open the website on a computer to save PDF reports.');
   }
 
@@ -185,13 +187,13 @@ export function Reports({ data }) {
         <Card style={{ gap: 10 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Management report (PDF)</Text>
           <L>Profit, income and costs, with tables per truck, client and driver. For your own management, not for clients.</L>
-          <Btn title="Open management report" onPress={() => pdf(companySummaryHtml(report, range, BRAND))} />
+          <Btn title="Open management report" onPress={() => pdf(companySummaryHtml(report, range, BRAND), 'management-report')} />
         </Card>
         <Card style={{ gap: 10 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, fontFamily: FONT }}>Client scorecard (PDF)</Text>
           <L>A service report to send a client: their loads, on-time %, waiting time and how fast they signed off deliveries. It never shows your costs or profit.</L>
           {clients.length ? <Pills items={clients.map((g) => [g.key, g.name])} value={client} onChange={setClient} /> : <L>No client loads in this period.</L>}
-          {client ? <Btn title="Open client scorecard" onPress={() => pdf(clientScorecardHtml(report, client, range, BRAND))} /> : null}
+          {client ? <Btn title="Open client scorecard" onPress={() => pdf(clientScorecardHtml(report, client, range, BRAND), 'client-scorecard')} /> : null}
         </Card>
       </>)}
       <Notice text={msg} tone={/blocked|computer/.test(msg) ? 'warn' : 'ok'} />

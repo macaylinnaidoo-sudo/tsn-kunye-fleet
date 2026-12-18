@@ -9,12 +9,14 @@ import LoadForm from '../components/LoadForm';
 import LoadDetail from '../components/LoadDetail';
 import Messages from '../components/Messages';
 import { useUnread } from '../chat';
+import { InvoiceList, InvoiceView } from '../components/Invoices';
 
 export default function Client({ profile, Shell }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
   const [loads, setLoads] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [invoice, setInvoice] = useState(null);
   const unread = useUnread();
 
   const refresh = useCallback(async () => {
@@ -42,14 +44,16 @@ export default function Client({ profile, Shell }) {
   const toApprove = list.filter((l) => l.status === 'delivered').length;
   return (
     <Shell wide>
-      {open || chatOpen ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {open || chatOpen || invoice ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ gap: 8 }}><Eyebrow text="CLIENT" /><H>{profile.companies?.name}</H><L>Book, track and approve your loads</L></View>
       </View>}
-      {open ? (
+      {invoice ? (
+        <InvoiceView id={invoice} onBack={() => setInvoice(null)} />
+      ) : open ? (
         <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
       ) : (
         <>
-          {chatOpen ? null : <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['messages', 'Messages', unread || ''], ['book', 'Book a truck']]} />}
+          {chatOpen ? null : <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['messages', 'Messages', unread || ''], ['invoices', 'Invoices'], ['book', 'Book a truck']]} />}
           {tab === 'messages' && <Messages profile={profile} onDetail={setChatOpen} />}
           {tab === 'loads' && (
             <View style={{ gap: 10 }}>
@@ -58,6 +62,7 @@ export default function Client({ profile, Shell }) {
               {loads !== null && !list.length && <><L>No loads yet. Book your first truck and you can follow it here.</L><Btn title="Book a truck" onPress={() => setTab('book')} /></>}
             </View>
           )}
+          {tab === 'invoices' && <InvoiceList onOpen={setInvoice} />}
           {tab === 'book' && <LoadForm mode="client" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
         </>
       )}

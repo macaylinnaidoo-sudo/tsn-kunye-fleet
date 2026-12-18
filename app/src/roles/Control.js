@@ -19,6 +19,7 @@ import { ITEMS as CHECK_ITEMS } from '../screens/Check';
 
 const CHECK_LABEL = Object.fromEntries(CHECK_ITEMS);
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
+import Invoices from '../components/Invoices';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -200,11 +201,13 @@ export default function Control({ profile, Shell }) {
   useEffect(() => { const t = setInterval(refreshBilling, 10 * 60 * 1000); return () => clearInterval(t); }, [refreshBilling]);
   const locked = b && ['suspended', 'cancelled'].includes(b.status);
   const [detail, setDetail] = useState(false);
+  const [invoices, setInvoices] = useState(false);
   return (
     <Shell wide>
       {detail ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>{invoices ? 'Invoices' : 'Control room'}</H><L>{profile.companies?.name}</L></View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!locked && !billing ? <Btn title={invoices ? 'Control room' : 'Invoices'} kind="secondary" onPress={() => { setInvoices((v) => !v); setDetail(false); }} /> : null}
           {b && !locked && !billing ? <Btn title={STORE_APP ? 'Plan' : 'Billing'} kind="secondary" onPress={() => setBilling(true)} /> : null}
         </View>
       </View>}
@@ -212,7 +215,7 @@ export default function Control({ profile, Shell }) {
         ? <Billing b={b} setB={setB} onBack={() => { setBilling(false); refreshBilling(); }} />
         : (<>
           {detail ? null : <BillingBanner b={b} onOpen={() => setBilling(true)} />}
-          <ControlBody profile={profile} onDetail={setDetail} />
+          {invoices ? <Invoices company={profile.companies} onDetail={setDetail} /> : <ControlBody profile={profile} onDetail={setDetail} />}
         </>)}
     </Shell>
   );

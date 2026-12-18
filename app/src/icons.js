@@ -20,6 +20,7 @@ export const ICONS = {
   // Loads and trucks
   truck: ['M2.5 6.5h11v9.5h-11z', 'M13.5 10h4.2l3.3 3.4v2.6h-7.5z', 'C7 17.5 2', 'C17 17.5 2'],
   clock: ['C12 12 9', 'M12 7.5V12l3 2'],
+  invoices: ['M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z', 'M9 8h6M9 11.5h6M9 15h3'],
   calculator: ['M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M8.5 6.5h7v3h-7z', 'F9 13.5 .9', 'F12 13.5 .9', 'F15 13.5 .9', 'F9 17 .9', 'F12 17 .9', 'F15 17 .9'],
   // Messages and calls
   camera: CAMERA,

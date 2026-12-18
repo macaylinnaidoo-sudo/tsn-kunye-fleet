@@ -174,3 +174,22 @@ What it does: every transporter gets an EFT reference (TSNF-0001), a 90 day free
 3. Redeploy `admin-users`: the control room can now add drivers to its own company and reset its own drivers' passwords.
 4. Each month, after the first-Wednesday fuel price announcement, an admin enters the new diesel 50ppm prices
    (inland and coast) under Admin > Diesel.
+
+## Invoicing clients (POD to paid)
+
+Transporters invoice their own clients from loads whose POD is approved. Part of the "Billing and Rates with Xero" add-on (on during the trial).
+
+1. Run `supabase/migrations/20261219000000_client_invoicing.sql` in the SQL editor.
+2. Deploy the `client-invoicing` edge function with Verify JWT ON.
+3. Xero (optional, free): in the TSN Fleet app on developer.xero.com add a second redirect URI,
+   `https://<project>.supabase.co/functions/v1/client-invoicing`, and make sure the app may ask for
+   `accounting.attachments` (POD photos go on the Xero invoice). The same XERO_CLIENT_ID / XERO_CLIENT_SECRET
+   secrets are used. Each transporter connects its own Xero under Invoices, Settings.
+4. Email without Xero uses the noreply@ mailbox: set the `SMTP_PASS` secret on `client-invoicing`.
+   Without it, invoices are downloaded as PDF and sent by hand.
+5. Site build from this branch.
+
+Where it is: company admin, Invoices tab. Control room, Invoices button at the top. Clients, Invoices tab.
+Rules: one client per invoice; a load can be on one invoice; an invoice cannot be edited, only voided (its loads
+go back to Ready to invoice). Waiting time is charged at the company's hourly rate when the Detention add-on is on.
+Tests: `supabase/tests/client_invoicing_test.sql` (via run_local.sh).

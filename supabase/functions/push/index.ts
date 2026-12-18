@@ -6,6 +6,7 @@
 //
 // Secrets: PUSH_SECRET (same value as push_config.secret), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
 // optional VAPID_SUBJECT (default mailto:noreply@tsnkunye.co.za). Web Push and Expo push are both free.
+// Notifications marked email (document expiry reminders) also go by email from noreply@ when SMTP_PASS is set.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
@@ -62,6 +63,28 @@ Deno.serve(async (req) => {
         else { failed++; if (t?.details?.error === 'DeviceNotRegistered' && s) await db.from('push_subscriptions').delete().eq('id', s.id); }
       }
     } catch { failed += Math.min(100, expo.length - i); }
+  }
+
+  // Email copies, from the noreply mailbox. Drivers' sign-in addresses are not real mailboxes, so they are skipped.
+  const pass = Deno.env.get('SMTP_PASS');
+  const mails = notes.filter((n) => n.email);
+  if (pass && mails.length) {
+    try {
+      const nodemailer = (await import('npm:nodemailer@6')).default;
+      const smtpUser = Deno.env.get('SMTP_USER') ?? 'noreply@tsnkunye.co.za';
+      const t = nodemailer.createTransport({ host: Deno.env.get('SMTP_HOST') ?? 'mail.tsnkunye.co.za', port: Number(Deno.env.get('SMTP_PORT') ?? 465), secure: true, auth: { user: smtpUser, pass } });
+      const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+      for (const n of mails) {
+        const { data } = await db.auth.admin.getUserById(n.user_id);
+        const to = data?.user?.email;
+        if (!to || to.endsWith('@drivers.tsnkunye.co.za')) continue;
+        try {
+          await t.sendMail({ from: `"TSN Fleet" <${smtpUser}>`, to, subject: n.title,
+            html: `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1c1c1e"><h3 style="margin:0 0 8px">${esc(n.title)}</h3><p>${esc(n.body)}</p><p><a href="https://fleet.tsnkunye.co.za" style="color:#c00000">Open TSN Fleet</a></p></div>` });
+          sent++;
+        } catch { failed++; }
+      }
+    } catch { failed += mails.length; }
   }
 
   await db.from('notifications').update({ sent_at: new Date().toISOString() }).in('id', notes.map((n) => n.id));

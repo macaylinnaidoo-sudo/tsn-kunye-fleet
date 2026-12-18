@@ -32,6 +32,7 @@ create table if not exists public.notifications (
   body text not null default '',
   tag text,                                 -- same tag as the in-app alert, so the phone shows one, not two
   url text not null default '/',
+  email boolean not null default false,     -- also send by email (reminders that matter even without a phone)
   created_at timestamptz not null default now(),
   sent_at timestamptz,
   read_at timestamptz
@@ -99,7 +100,8 @@ revoke all on function public.office_users(uuid) from public, anon, authenticate
 revoke all on function public.client_users(uuid) from public, anon, authenticated;
 
 -- Writes one notification per person (never to whoever caused it) and pings the push function.
-create or replace function public.notify_users(p_users uuid[], p_title text, p_body text, p_tag text, p_url text default '/')
+create or replace function public.notify_users(p_users uuid[], p_title text, p_body text, p_tag text, p_url text default '/', p_email boolean default false,
+  p_self boolean default false)   -- true: also the person who caused it (reminders)
 returns void
 language plpgsql security definer set search_path = public as $$
 declare
@@ -108,11 +110,11 @@ declare
 begin
   if p_users is null or cardinality(p_users) = 0 then return; end if;
   with ins as (
-    insert into notifications (user_id, title, body, tag, url)
-    select distinct u, left(p_title, 120), left(coalesce(p_body, ''), 240), p_tag, coalesce(p_url, '/')
+    insert into notifications (user_id, title, body, tag, url, email)
+    select distinct u, left(p_title, 120), left(coalesce(p_body, ''), 240), p_tag, coalesce(p_url, '/'), coalesce(p_email, false)
       from unnest(p_users) u
-     where u is not null and u is distinct from auth.uid()
-       and exists (select 1 from push_subscriptions s where s.user_id = u)
+     where u is not null and (coalesce(p_self, false) or u is distinct from auth.uid())
+       and (coalesce(p_email, false) or exists (select 1 from push_subscriptions s where s.user_id = u))
     returning id)
   select array_agg(id) into ids from ins;
   if ids is null then return; end if;
@@ -125,7 +127,7 @@ begin
   exception when others then null;   -- a push problem must never stop the load, message or call
   end;
 end $$;
-revoke all on function public.notify_users(uuid[], text, text, text, text) from public, anon, authenticated;
+revoke all on function public.notify_users(uuid[], text, text, text, text, boolean, boolean) from public, anon, authenticated;
 
 -- ---------- Events ----------
 create or replace function public.push_on_load() returns trigger

@@ -70,6 +70,9 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
     setExpiring((x ?? []).filter((d) => newest.get(`${d.driver_id ?? d.truck_id}-${d.doc_type}`) === d.id));
   }, []);
 
+  // Document expiry reminders: the server checks once a day per company and sends any that are due.
+  useEffect(() => { if (myCompany) supabase.rpc('document_reminders_run').then(() => {}, () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     refresh();
     const ch = supabase.channel('control-' + profile.id)

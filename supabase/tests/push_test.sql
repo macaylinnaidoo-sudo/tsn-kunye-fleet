@@ -10,7 +10,7 @@ create or replace function public.t_n(u text, t text) returns int language sql s
   select count(*)::int from public.notifications where user_id = u::uuid and title = t $$;
 grant execute on function public.t_n(text, text) to authenticated;
 -- public_signup_test.sql grants every function to authenticated; put back what the migration revokes.
-revoke all on function public.notify_users(uuid[], text, text, text, text), public.office_users(uuid), public.client_users(uuid), public.chat_other_side(uuid, text) from authenticated;
+revoke all on function public.notify_users(uuid[], text, text, text, text, boolean, boolean), public.office_users(uuid), public.client_users(uuid), public.chat_other_side(uuid, text) from authenticated;
 
 set role authenticated;
 -- Phones register (one each, the second client user has no phone).

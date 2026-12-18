@@ -211,3 +211,13 @@ delivery disputed, POD approved and ready to invoice, driver alerts, messages, c
 clients (truck assigned, on the way, delivery note to approve, new invoice, messages, calls). Never the person
 who did it, and only people whose phone allowed notifications. iPhone: only for the app added to the Home Screen.
 Tests: `supabase/tests/push_test.sql`.
+
+## Document expiry reminders
+
+Run `20261221000000_document_reminders.sql` (after the push notifications migration). Reminders for the newest
+verified copy of each driver and truck document: 30, 14, 7 and 1 day before, on the day, then weekly for 8 weeks.
+Office (control room and company admin) and, for driver documents, the driver. 30 days, 7 days and expired also
+go by email (needs `SMTP_PASS` on the `push` function). It runs when the office opens the app, once a day per company.
+Optional daily run for companies nobody opens that day (needs the pg_cron extension):
+`select cron.schedule('document-reminders', '0 5 * * *', 'select public.document_reminders_run()');` (05:00 UTC = 07:00 SAST).
+Tests: `supabase/tests/document_reminders_test.sql`.

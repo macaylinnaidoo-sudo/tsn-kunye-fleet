@@ -6,6 +6,7 @@ import { supabase, C, FONT, toE164, isValidPhone } from '../lib';
 import { Btn, Card, ErrorText, Field, L, Notice, Pill } from '../ui';
 import Documents, { DRIVER_DOCS, TRUCK_DOCS, docState } from './Documents';
 import { rand } from './RateCards';
+import Maintenance, { stateLabel, stateTone } from './Maintenance';
 
 const num = (s) => (s == null || String(s).trim() === '' ? null : Number(String(s).replace(/\s/g, '').replace(',', '.')));
 const str = (v) => (v == null ? '' : String(v));
@@ -141,6 +142,7 @@ function DriverCard({ d, companyId, isAdmin, docs }) {
           {d.phone ? <L>{d.phone}</L> : null}
         </View>
         <Pill text={attention ? `${attention} document${attention > 1 ? 's' : ''} to sort out` : 'Documents in order'} tone={attention ? 'warn' : 'ok'} />
+        {worst && ['overdue', 'soon'].includes(worst.state) && <Pill text={`${worst.name}: ${stateLabel(worst.state).toLowerCase()}`} tone={stateTone(worst.state)} />}
         <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
       </Pressable>
       {open && (
@@ -273,7 +275,7 @@ function AddDriver({ companyId, onAdded }) {
 }
 
 // ---------- Trucks ----------
-function TruckCard({ t, companyId, isAdmin, docs }) {
+function TruckCard({ t, companyId, isAdmin, docs, due, onChanged }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState(null);
   const loadFile = useCallback(async () => {
@@ -282,6 +284,7 @@ function TruckCard({ t, companyId, isAdmin, docs }) {
   }, [t.id]);
   useEffect(() => { if (open) loadFile(); }, [open, loadFile]);
   const attention = REQUIRED_TRUCK.filter((k) => docState(docs.find((x) => x.truck_id === t.id && x.doc_type === k)).tone !== 'ok').length;
+  const worst = due.filter((p) => p.truck_id === t.id).sort((a, b) => a.rank - b.rank)[0];
 
   return (
     <Card style={{ gap: 10 }}>
@@ -291,10 +294,13 @@ function TruckCard({ t, companyId, isAdmin, docs }) {
           <L>{t.kind}</L>
         </View>
         <Pill text={attention ? `${attention} document${attention > 1 ? 's' : ''} to sort out` : 'Documents in order'} tone={attention ? 'warn' : 'ok'} />
+        {worst && ['overdue', 'soon'].includes(worst.state) && <Pill text={`${worst.name}: ${stateLabel(worst.state).toLowerCase()}`} tone={stateTone(worst.state)} />}
         <Text style={{ color: C.redInk, fontWeight: '600' }}>{open ? 'Close' : 'Open'}</Text>
       </Pressable>
       {open && (
         <View style={{ gap: 14 }}>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>Maintenance</Text>
+          <Maintenance truck={t} companyId={companyId} due={due} onChanged={onChanged} />
           <L>Running costs (leave empty to use your defaults)</L>
           <FileEditor table="truck_details" keyCol="truck_id" keyVal={t.id} companyId={companyId} row={file} onSaved={setFile}
             fields={[['l_per_100km', 'Fuel use (litres per 100 km)', 'num', '38'], ['maint_per_km', 'Maintenance and tyres (R per km)', 'num', '2.50']]} />
@@ -343,6 +349,7 @@ export default function Fleet({ company, profile }) {
   const [drivers, setDrivers] = useState([]);
   const [trucks, setTrucks] = useState([]);
   const [docs, setDocs] = useState([]);
+  const [due, setDue] = useState([]);
   const isAdmin = profile?.role === 'admin';
   const refresh = useCallback(async () => {
     const [{ data: d }, { data: t }, { data: x }] = await Promise.all([
@@ -351,7 +358,13 @@ export default function Fleet({ company, profile }) {
       supabase.from('documents').select('id, driver_id, truck_id, doc_type, status, expires_on, override_note, created_at').eq('company_id', company.id).order('created_at', { ascending: false })
     ]);
     setDrivers(d ?? []); setTrucks(t ?? []); setDocs(x ?? []);
+    loadDue();
+  }, [company.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadDue = useCallback(async () => {
+    const { data } = await supabase.rpc('maintenance_due', { p_company: company.id });
+    setDue(Array.isArray(data) ? data : []);
   }, [company.id]);
+  const late = due.filter((p) => p.state === 'overdue');
   useEffect(() => {
     refresh();
     const ch = supabase.channel(`fleet-docs-${company.id}`)
@@ -372,8 +385,9 @@ export default function Fleet({ company, profile }) {
       )}
       {part === 'trucks' && (
         <View style={{ gap: 10 }}>
+          {!!late.length && <Notice tone="warn" text={`Overdue: ${late.map((p) => `${p.reg} ${p.name.toLowerCase()}`).join(', ')}. Open the truck to mark it done.`} />}
           <AddTruck companyId={company.id} onAdded={refresh} />
-          {trucks.map((t) => <TruckCard key={t.id} t={t} companyId={company.id} isAdmin={isAdmin} docs={docs} />)}
+          {trucks.map((t) => <TruckCard key={t.id} t={t} companyId={company.id} isAdmin={isAdmin} docs={docs} due={due} onChanged={loadDue} />)}
           {!trucks.length && <L>No trucks yet.</L>}
         </View>
       )}

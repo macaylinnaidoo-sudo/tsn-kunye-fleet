@@ -231,3 +231,10 @@ Tests: `supabase/tests/document_reminders_test.sql`.
   OpenRouteService heavy vehicle route (only if the `ORS_API_KEY` secret is set; free account, 2,000 routes a day), then OSRM car route.
   Each lane is looked up once and cached, so the public servers are hardly used.
 - Then build and upload the site as usual.
+
+## Maintenance schedule
+- Migration `20261226000000_maintenance.sql`: odometer readings (from the driver's daily check, the office, or a finished service),
+  maintenance plans per truck (every X km and/or every Y days), the work log with costs, and reminders (once when due soon, once when overdue, overdue also by email).
+- No new edge function or secret. The control room sends due reminders when it opens the app. Optional daily run with pg_cron:
+  `select cron.schedule('maintenance-reminders', '15 5 * * *', 'select public.maintenance_reminders_run()');`
+- The site build that carries this needs the migration first (the daily check now saves `odometer_km`).

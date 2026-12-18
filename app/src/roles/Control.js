@@ -70,8 +70,12 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
     setExpiring((x ?? []).filter((d) => newest.get(`${d.driver_id ?? d.truck_id}-${d.doc_type}`) === d.id));
   }, []);
 
-  // Document expiry reminders: the server checks once a day per company and sends any that are due.
-  useEffect(() => { if (myCompany) supabase.rpc('document_reminders_run').then(() => {}, () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Document expiry and maintenance reminders: the server sends any that are due (each one only once).
+  useEffect(() => {
+    if (!myCompany) return;
+    supabase.rpc('document_reminders_run').then(() => {}, () => {});
+    supabase.rpc('maintenance_reminders_run').then(() => {}, () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     refresh();

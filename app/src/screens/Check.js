@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase, uploadPhoto, C } from '../lib';
-import { Btn, Card, ErrorText, H, L } from '../ui';
+import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { shrinkPhoto } from '../photo';
 
 export const ITEMS = [
@@ -23,6 +23,7 @@ export async function takePhoto() {
 export default function Check({ uid, shift, job, refresh, go }) {
   const [ans, setAns] = useState({});
   const [photos, setPhotos] = useState({});
+  const [odo, setOdo] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -34,13 +35,15 @@ export default function Check({ uid, shift, job, refresh, go }) {
 
   async function submit() {
     const missing = ITEMS.filter(([k]) => !ans[k]).length, pm = SIDES.filter((s) => !photos[s]).length;
+    const km = odo.trim() ? Number(odo.replace(/\s/g, '')) : null;
+    if (km != null && (!Number.isInteger(km) || km < 0 || km > 5000000)) return setErr('Type the odometer as whole kilometres, like 121500.');
     if (missing || pm) return setErr(`${missing ? `${missing} item${missing > 1 ? 's' : ''} not answered. ` : ''}${pm ? `${pm} photo${pm > 1 ? 's' : ''} missing.` : ''}`);
     setBusy(true);
     try {
       const paths = [];
       for (const s of SIDES) paths.push({ side: s, path: await uploadPhoto(uid, photos[s], `check-${s.toLowerCase()}`) });
       const faults = Object.values(ans).filter((v) => v === 'fault').length;
-      const { error } = await supabase.from('vehicle_checks').insert({ driver_id: uid, truck_id: job?.truck_id ?? shift?.truck_id ?? null, shift_id: shift?.id ?? null, items: ans, photos: paths, faults });
+      const { error } = await supabase.from('vehicle_checks').insert({ driver_id: uid, truck_id: job?.truck_id ?? shift?.truck_id ?? null, shift_id: shift?.id ?? null, items: ans, photos: paths, faults, odometer_km: km });
       if (error) throw error;
       setResult({ faults, stop: ans.brakes === 'fault' });
       refresh();
@@ -95,6 +98,8 @@ export default function Check({ uid, shift, job, refresh, go }) {
           </Pressable>
         ))}
       </View>
+      <Field label="Odometer reading (km)" value={odo} onChangeText={(t) => { setOdo(t); setErr(''); }} keyboardType="number-pad" placeholder="121500"
+        hint="The number on the dashboard, used to plan services" />
       <ErrorText text={err} />
       <Btn title="Submit check" onPress={submit} busy={busy} />
       <Btn title="Back" kind="ghost" onPress={() => go('home')} />

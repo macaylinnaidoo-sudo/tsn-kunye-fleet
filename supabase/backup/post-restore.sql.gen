@@ -1,0 +1,18 @@
+-- Run by dump.sh against the source database: prints SQL that puts back what `supabase db dump`
+-- does not carry over: storage policies, and exact function permissions (a new Supabase project
+-- would otherwise give anon EXECUTE on every function again through its default privileges).
+set search_path = '';
+select format('drop policy if exists %I on %I.%I;', policyname, schemaname, tablename) || E'\n' ||
+       format('create policy %I on %I.%I as %s for %s to %s%s%s;', policyname, schemaname, tablename, permissive, cmd,
+              (select string_agg(case when r = 'public' then 'public' else quote_ident(r) end, ', ') from unnest(roles) r),
+              case when qual is not null then ' using (' || qual || ')' else '' end,
+              case when with_check is not null then ' with check (' || with_check || ')' else '' end)
+from pg_policies where schemaname = 'storage' order by tablename, policyname;
+select format('revoke all on function %s from public, anon, authenticated, service_role;', p.oid::regprocedure) ||
+       coalesce((select string_agg(format(E'\ngrant execute on function %s to %s;', p.oid::regprocedure,
+                   case when a.grantee = 0 then 'public' else quote_ident(a.grantee::regrole::text) end), '')
+                 from aclexplode(p.proacl) a where a.grantee <> p.proowner and a.privilege_type = 'EXECUTE'), '')
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proacl is not null
+  and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+order by 1;

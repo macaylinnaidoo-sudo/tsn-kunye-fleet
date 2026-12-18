@@ -1,0 +1,80 @@
+# Weekly encrypted backup of the live database and storage files, with an automatic test restore.
+# Runs every Sunday at 01:00 South African time, and on demand (Actions > Weekly backup > Run workflow).
+# Setup and restore steps: supabase/backup/README.md. Nothing secret is printed to the log.
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '0 23 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: https://epbrpeztlhavsqtdelbh.supabase.co
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check the secrets are set
+        id: ready
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Backup not set up yet: add the SUPABASE_DB_URL and BACKUP_PASSPHRASE secrets (see supabase/backup/README.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok == 'true'
+
+      - uses: supabase/setup-cli@v1
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          version: 3.6.0
+
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - name: Dump database and storage files
+        if: steps.ready.outputs.ok == 'true'
+        run: bash supabase/backup/dump.sh "$RUNNER_TEMP/backup"
+
+      - name: Test restore into an empty local Supabase database
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/restore-test" && cd "$RUNNER_TEMP/restore-test"
+          supabase init --force > /dev/null
+          supabase db start
+          bash "$GITHUB_WORKSPACE/supabase/backup/restore-check.sh" "$RUNNER_TEMP/backup" postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+      - name: Encrypt, then prove the encrypted file opens again
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          NAME="tsnk-fleet-backup-$(date -u +%Y-%m-%d)"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out"
+          tar -C "$RUNNER_TEMP" -czf - backup | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -out "$RUNNER_TEMP/out/$NAME.tar.gz.enc"
+          mkdir -p "$RUNNER_TEMP/check" && openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in "$RUNNER_TEMP/out/$NAME.tar.gz.enc" | tar -C "$RUNNER_TEMP/check" -xzf -
+          (cd "$RUNNER_TEMP/check/backup" && sha256sum -c --quiet SHA256SUMS) && echo "Encrypted backup opens and matches"
+          rm -rf "$RUNNER_TEMP/backup" "$RUNNER_TEMP/check"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ runner.temp }}/out/*.enc
+          retention-days: 90
+          if-no-files-found: error

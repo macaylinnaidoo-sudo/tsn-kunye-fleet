@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { supabase, C, timeOf, STORE_APP } from '../lib';
+import { supabase, notify, C, timeOf, STORE_APP } from '../lib';
 import { alertUser } from '../permissions';
 import { usePullRefresh } from '../native';
 import { VoicePlayer } from '../components/VoiceNote';
@@ -19,6 +19,9 @@ import { ITEMS as CHECK_ITEMS } from '../screens/Check';
 
 const CHECK_LABEL = Object.fromEntries(CHECK_ITEMS);
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
+import Invoices from '../components/Invoices';
+import Repeats from '../components/Repeats';
+import { ISSUE_TO_INCIDENT } from '../components/Incidents';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -26,6 +29,7 @@ const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'de
 export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
+  const [copy, setCopy] = useState(null);   // a load to book again
   const [loads, setLoads] = useState([]);
   const [locs, setLocs] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -69,6 +73,16 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
     setExpiring((x ?? []).filter((d) => newest.get(`${d.driver_id ?? d.truck_id}-${d.doc_type}`) === d.id));
   }, []);
 
+  // Document expiry and maintenance reminders: the server sends any that are due (each one only once).
+  useEffect(() => {
+    if (!myCompany) return;
+    supabase.rpc('document_reminders_run').then(() => {}, () => {});
+    supabase.rpc('maintenance_reminders_run').then(() => {}, () => {});
+    supabase.rpc('fines_reminders_run').then(() => {}, () => {});
+    // Repeating loads: book the coming week (each day only once).
+    supabase.rpc('repeat_loads_run').then(({ data }) => { if (data) refresh(); }, () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     refresh();
     const ch = supabase.channel('control-' + profile.id)
@@ -95,10 +109,20 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   }, [refresh, profile.id]);
 
   usePullRefresh(refresh);
+  // A driver's report becomes an incident to follow up (police case, insurance claim, costs), under Fleet.
+  async function openIncident(i) {
+    const truck = loads.find((l) => l.id === i.load_id)?.truck_id ?? null;
+    const { error } = await supabase.from('incidents').insert({ company_id: myCompany.id, kind: ISSUE_TO_INCIDENT[i.kind] ?? 'other', happened_at: i.created_at,
+      driver_id: i.driver_id, load_id: i.load_id ?? null, truck_id: truck, issue_id: i.id, lat: i.lat, lng: i.lng,
+      description: `${i.kind}${i.note ? `: ${i.note}` : ''}`, photos: i.photo_path ? [i.photo_path] : [] });
+    if (error) return notify(error.code === '23505' ? 'Already opened' : 'Could not open the incident', error.code === '23505' ? 'This report already has an incident under Fleet, Incidents and fines.' : error.message);
+    notify('Incident opened', 'Add the police case, insurance claim and costs under Fleet, Incidents and fines.');
+  }
   // Lets the page hide its title while a load is open, so the load reads as its own screen.
   useEffect(() => { onDetail?.(!!open || chatOpen); }, [open, chatOpen, onDetail]);
 
-  if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
+  if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }}
+    onBookAgain={myCompany ? (l) => { setOpen(null); setCopy(l); setTab('new'); } : undefined} />;
 
   const waiting = loads.filter((l) => l.status === 'requested').length;
   const faults = checks.filter((c) => c.faults > 0);
@@ -134,6 +158,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
             return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
           })}</Grid>
           {loaded && !loads.length && <L>No open loads. Tap New load to add one, or wait for a client to book.</L>}
+          {myCompany && <Repeats refreshKey={loads.length} onChange={refresh} />}
         </View>
       )}
 
@@ -159,6 +184,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {i.lat != null && <Btn title="Open location" kind="secondary" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${i.lat},${i.lng}`)} />}
                 <Btn title="Mark resolved" kind="secondary" onPress={async () => { await supabase.from('issues').update({ status: 'resolved' }).eq('id', i.id); refresh(); }} />
+                {myCompany && <Btn title="Open an incident" kind="secondary" onPress={() => openIncident(i)} />}
               </View>
             </Card>
           ))}
@@ -189,7 +215,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       {tab === 'fleet' && myCompany && <Fleet company={myCompany} profile={profile} />}
       {tab === 'customers' && myCompany && <Customers company={myCompany} />}
 
-      {tab === 'new' && <LoadForm mode="control" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
+      {tab === 'new' && <LoadForm key={copy?.id ?? 'new'} mode="control" profile={profile} copy={copy} onDone={() => { setCopy(null); setTab('loads'); refresh(); }} />}
     </View>
   );
 }
@@ -200,11 +226,13 @@ export default function Control({ profile, Shell }) {
   useEffect(() => { const t = setInterval(refreshBilling, 10 * 60 * 1000); return () => clearInterval(t); }, [refreshBilling]);
   const locked = b && ['suspended', 'cancelled'].includes(b.status);
   const [detail, setDetail] = useState(false);
+  const [invoices, setInvoices] = useState(false);
   return (
     <Shell wide>
       {detail ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>Control room</H><L>{profile.companies?.name}</L></View>
+        <View style={{ gap: 8 }}><Eyebrow text="LIVE OPERATIONS" /><H>{invoices ? 'Invoices' : 'Control room'}</H><L>{profile.companies?.name}</L></View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!locked && !billing ? <Btn title={invoices ? 'Control room' : 'Invoices'} kind="secondary" onPress={() => { setInvoices((v) => !v); setDetail(false); }} /> : null}
           {b && !locked && !billing ? <Btn title={STORE_APP ? 'Plan' : 'Billing'} kind="secondary" onPress={() => setBilling(true)} /> : null}
         </View>
       </View>}
@@ -212,7 +240,7 @@ export default function Control({ profile, Shell }) {
         ? <Billing b={b} setB={setB} onBack={() => { setBilling(false); refreshBilling(); }} />
         : (<>
           {detail ? null : <BillingBanner b={b} onOpen={() => setBilling(true)} />}
-          <ControlBody profile={profile} onDetail={setDetail} />
+          {invoices ? <Invoices company={profile.companies} onDetail={setDetail} /> : <ControlBody profile={profile} onDetail={setDetail} />}
         </>)}
     </Shell>
   );

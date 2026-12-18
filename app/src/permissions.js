@@ -90,6 +90,7 @@ export const PERMS = {
       });
       const r = await withTimeout(asked, 12000);
       if (r === TIMED_OUT) return TIMED_OUT;
+      if (r === 'granted') { try { window.dispatchEvent(new Event('tsn-notify-granted')); } catch { /* old browsers */ } }
       return r === 'default' ? 'prompt' : r;
     }
   }
@@ -116,11 +117,11 @@ export async function alertUser(key, title, body) {
 // Which permissions each profile needs, and why (shown on the permissions screen).
 export function permsFor(role) {
   const notes = {
-    driver: 'New jobs and changes from your control room.',
+    driver: 'New jobs and changes from your control room, even when the app is closed.',
     dispatcher: 'New bookings, driver alerts and breakdowns.',
     manager: 'New bookings, driver alerts and breakdowns.',
     admin: 'New bookings, driver alerts and breakdowns.',
-    client: 'When your truck is on the way and when a delivery note is ready to approve.'
+    client: 'When your truck is on the way, when a delivery note is ready to approve, and new invoices.'
   };
   const list = [{ key: 'notifications', title: 'Notifications', why: `${notes[role] ?? notes.client} Also new messages and incoming calls.`, required: false }];
   const talk = role === 'driver' ? 'your control room' : role === 'client' ? 'the control room' : 'drivers and clients';

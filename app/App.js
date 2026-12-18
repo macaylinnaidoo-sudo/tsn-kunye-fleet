@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED } from './src/lib';
+import { supabase, alpha, BRAND, logoUrl, applyBrand, C, GLASS, FONT, SHADOW, CARD_GLASS, toE164, isValidPhone, DRIVER_LOGIN, driverEmail, RESET_LINK, SITE_URL, authMessage, passwordRules, PRIVACY_URL, SUPPORT_URL, PUBLIC_SITE, SUPPORT_EMAIL, CONSENT_UPDATED, signOut } from './src/lib';
 import { Icon } from './src/icons';
 import { Btn, Card, Checklist, ErrorText, Eyebrow, Field, H, L, Notice, PasswordField, Pill, Pills, EASE, pressedStyle, useLayout, Section } from './src/ui';
 import { go, haptic, useBack, setScroller, pullRefresh, installState, promptInstall } from './src/native';
@@ -17,10 +17,16 @@ import BrandEditor from './src/components/BrandEditor';
 import RateCards from './src/components/RateCards';
 import Permissions, { permsAsked } from './src/components/Permissions';
 import { registerWorker } from './src/permissions';
+import { ensurePush } from './src/push';
+import { isNetwork, remember, recall, forgetCache, offlineSession } from './src/outbox';
 import { Register, FinishRegistration, AwaitingApproval, CustomerOnboarding } from './src/components/Signup';
 import { LegalPage, legalPath } from './src/components/Legal';
+import TrackPage from './src/components/Track';
+import { useTwoStep, TwoStepCode, TwoStepSetup } from './src/components/TwoStep';
 
 const LEGAL = legalPath();
+// Public tracking page for receivers: /track/<64 hex characters>, no login.
+const TRACK = Platform.OS === 'web' && typeof window !== 'undefined' ? (window.location.pathname.match(/^\/track\/([0-9a-f]{64})\/?$/)?.[1] ?? null) : null;
 const WEB = Platform.OS === 'web';
 
 export default function App() {
@@ -33,18 +39,24 @@ export default function App() {
   useEffect(() => { permsAsked().then(setPermsDone); registerWorker(); }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+      // No signal and the login token has run out: a driver carries on offline with the login saved on the phone.
+      if (!data.session && sessionError && isNetwork(sessionError)) {
+        const off = await offlineSession();
+        if (off) data = { session: off };
+      }
       // A session ended elsewhere (signed out on another device, password reset) still has a valid-looking
       // token here for up to an hour; server functions then refuse it. Check with the server and sign out locally.
       if (data.session) {
         const { error } = await supabase.auth.getUser();
-        if (error && [401, 403].includes(error.status)) { await supabase.auth.signOut({ scope: 'local' }); data = { session: null }; }
+        if (error && !isNetwork(error) && [401, 403].includes(error.status)) { await supabase.auth.signOut({ scope: 'local' }); data = { session: null }; }
       }
       setSession(data.session); setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setResetting(true);
-      if (event === 'SIGNED_OUT') { setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
+      if (event === 'INITIAL_SESSION' && !s) return;   // the check above decides, also when there is no signal
+      if (event === 'SIGNED_OUT') { forgetCache(); setResetting(false); setAccount(false); if (applyBrand(null)) window.location.reload(); }
       setSession(s);
     });
     return () => sub.subscription.unsubscribe();
@@ -53,14 +65,38 @@ export default function App() {
   const uid = session?.user?.id;
   const loadProfile = useCallback(async () => {
     if (!uid) { setProfile(null); return; }
-    const { data } = await supabase.from('profiles').select('*, companies!profiles_company_id_fkey(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
+    const { data, error } = await supabase.from('profiles').select('*, companies!profiles_company_id_fkey(id, name, kind, status, review_note, brand_color, brand_logo)').eq('id', uid).single();
+    if (!data && error && isNetwork(error)) {
+      // No signal: the profile this phone saw last, so a driver can keep working.
+      const saved = await recall(`profile-${uid}`);
+      if (saved) { applyBrand(saved.companies); setProfile(saved); }
+      return;
+    }
+    if (data) remember(`profile-${uid}`, data);
     if (data && applyBrand(data.companies)) { window.location.reload(); return; }
     setProfile(data ?? null);
   }, [uid]);
   useEffect(() => { loadProfile(); }, [loadProfile]);
+  // Opened without signal: fetch the profile again once signal is back.
+  useEffect(() => {
+    if (!WEB || typeof window === 'undefined') return undefined;
+    window.addEventListener('online', loadProfile);
+    return () => window.removeEventListener('online', loadProfile);
+  }, [loadProfile]);
+  // Two-step login for the platform admin and company admins (security assessment H1).
+  const [twoStep, recheckTwoStep] = useTwoStep(profile?.role, uid);
+  // Push notifications: (re)subscribe this phone for whoever is signed in, once they have allowed notifications.
+  useEffect(() => {
+    if (!profile?.id || profile.role === 'pending') return undefined;
+    ensurePush(profile.id);
+    const again = () => ensurePush(profile.id);
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('tsn-notify-granted', again);
+    return () => { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('tsn-notify-granted', again); };
+  }, [profile?.id, profile?.role]);
   // The phone's back button closes the Account page.
   useBack(account, () => setAccount(false));
 
+  if (TRACK) return <Shell><TrackPage token={TRACK} /></Shell>;
   if (LEGAL) return <Shell><LegalPage which={LEGAL} onBack={() => { window.location.href = '/'; }} /></Shell>;
   if (!ready) return <Boot text="Loading" />;
   if (!session) return <Shell><Login /></Shell>;
@@ -69,6 +105,9 @@ export default function App() {
   // A new login from the register form: create the company once the email is confirmed.
   if (profile.role === 'pending' && session.user.user_metadata?.invite?.customer_id) return <Shell><CustomerOnboarding user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   if (profile.role === 'pending') return <Shell><FinishRegistration user={session.user} onDone={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
+  if (twoStep === null) return <Boot text="Checking your login" />;
+  if (twoStep === 'code') return <Shell><TwoStepCode onDone={recheckTwoStep} /></Shell>;
+  if (twoStep === 'setup') return <Shell><TwoStepSetup onDone={recheckTwoStep} /></Shell>;
   if (account) return <Shell><Account profile={profile} email={session.user.email} onClose={() => go(() => setAccount(false), 'back')} /></Shell>;
   if (!profile.popia_consent_at || new Date(profile.popia_consent_at) < new Date(CONSENT_UPDATED)) {
     return <Shell><Consent uid={uid} role={profile.role} again={!!profile.popia_consent_at} onDone={loadProfile} /></Shell>;
@@ -78,13 +117,13 @@ export default function App() {
     return <Shell><AwaitingApproval profile={profile} onRefresh={loadProfile} /><DeleteAccount profile={profile} email={session.user.email} /></Shell>;
   }
   if (profile.role !== 'admin' && !profile.company_id) {
-    return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => supabase.auth.signOut()} /></Shell>;
+    return <Shell><H>Almost there</H><L>Your login works, but an admin still needs to link it to a company. Ask your TSN Kunye contact.</L><Btn title="Sign out" kind="secondary" onPress={() => signOut()} /></Shell>;
   }
 
   if (chosenRole && chosenRole !== profile.role) {
     return <Shell><H>Different profile</H><L>{`You picked ${ROLE_NAME[chosenRole]}, but this login is set up as ${ROLE_NAME[profile.role] ?? profile.role}.`}</L>
       <Btn title={`Continue as ${ROLE_NAME[profile.role] ?? profile.role}`} onPress={() => { chosenRole = null; loadProfile(); }} />
-      <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; supabase.auth.signOut(); }} /></Shell>;
+      <Btn title="Sign out" kind="secondary" onPress={() => { chosenRole = null; signOut(); }} /></Shell>;
   }
   const props = { uid, profile, Shell };
   const Role = { driver: Driver, dispatcher: Control, manager: Manager, client: Client }[profile.role] ?? Admin;
@@ -554,7 +593,7 @@ function NewPassword({ onDone }) {
       <NewPasswordFields pw1={pw1} setPw1={setPw1} pw2={pw2} setPw2={setPw2} confirm={confirm} onSubmit={save} rules={rules} autoFocus />
       <ErrorText text={err} />
       <Btn title="Save new password" onPress={save} busy={busy} />
-      <Btn title="Cancel and sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Cancel and sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
 }
@@ -640,8 +679,8 @@ function Account({ profile, email, onClose }) {
         <DeleteAccount profile={profile} email={email} />
       </Section>
       <Btn title="Back" kind="secondary" onPress={onClose} />
-      <Btn title="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
-      <Btn title="Sign out on all devices" kind="ghost" onPress={() => supabase.auth.signOut({ scope: 'global' })} />
+      <Btn title="Sign out" kind="ghost" onPress={() => signOut()} />
+      <Btn title="Sign out on all devices" kind="ghost" onPress={() => signOut({ scope: 'global' })} />
     </>
   );
 }
@@ -780,7 +819,7 @@ function Consent({ uid, role, again, onDone }) {
       <LegalLinks />
       <ErrorText text={err} />
       <Btn title="I agree" onPress={agree} busy={busy} />
-      <Btn title="Not now, sign out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+      <Btn title="Not now, sign out" kind="ghost" onPress={() => signOut()} />
     </>
   );
 }

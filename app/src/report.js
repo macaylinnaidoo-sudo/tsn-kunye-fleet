@@ -132,7 +132,7 @@ export const fileStamp = (range) => `${range.from}_to_${range.to}`;
 
 // ---------- Printable reports (Save as PDF from the print window) ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function page(title, body, brand) {
+export function page(title, body, brand) {
   const red = /^#[0-9a-f]{6}$/i.test(brand?.color ?? '') ? brand.color : '#d81f26';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
   @page { size: A4; margin: 14mm; }

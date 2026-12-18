@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, uploadPhoto, C } from '../lib';
+import { supabase, C } from '../lib';
+import { send } from '../outbox';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { takePhoto } from './Check';
 import { withTimeout } from '../permissions';
@@ -20,17 +21,14 @@ export default function Pod({ uid, job, pos, refresh, go }) {
     if (!receiver.trim()) return setErr("Enter the receiver's name first.");
     setBusy(true);
     try {
-      const paths = [];
-      for (const s of SHOTS) if (photos[s]) paths.push(await uploadPhoto(uid, photos[s], `pod-${s.toLowerCase().replace(' ', '-')}`));
-      const { data: pod, error } = await supabase.from('pods')
-        .insert({ load_id: job.id, driver_id: uid, receiver_name: receiver.trim(), seal_no: seal.trim() || null, photos: paths })
-        .select().single();
-      if (error) throw error;
-      await supabase.from('load_events').insert({ load_id: job.id, type: 'delivered', lat: pos?.lat ?? null, lng: pos?.lng ?? null });
-      await supabase.from('loads').update({ status: 'delivered' }).eq('id', job.id);
+      // Saved on the phone first (photos too), then sent; without signal it goes by itself later.
+      const files = SHOTS.filter((s) => photos[s]).map((s) => ({ key: s, label: `pod-${s.toLowerCase().replace(' ', '-')}`, asset: photos[s] }));
+      const sent = await send(uid, 'pod', { load_id: job.id, receiver: receiver.trim(), seal: seal.trim(), shots: SHOTS, lat: pos?.lat ?? null, lng: pos?.lng ?? null }, files, 45000);
+      if (sent.error) { setErr(`Could not send. ${sent.error}`); return; }
+      if (sent.queued) { setCheck({ status: 'queued' }); return; }
       setCheck({ status: 'checking' });
       // The delivery is already saved. A slow check on weak signal must not leave the driver stuck on this screen.
-      const r = await withTimeout(supabase.functions.invoke('pod-check', { body: { pod_id: pod.id } }), 45000, { error: 'timeout' });
+      const r = await withTimeout(supabase.functions.invoke('pod-check', { body: { pod_id: sent.result.pod_id } }), 45000, { error: 'timeout' });
       setCheck(r.error || !r.data?.status ? { status: 'error' } : r.data);
     } catch (e) {
       setErr('Could not send. Check your signal and try again.');
@@ -41,7 +39,8 @@ export default function Pod({ uid, job, pos, refresh, go }) {
     const c = check.check;
     return (
       <>
-        <H>{check.status === 'checking' ? 'Checking the delivery note' : 'Delivery sent'}</H>
+        <H>{check.status === 'checking' ? 'Checking the delivery note' : check.status === 'queued' ? 'Delivery saved on this phone' : 'Delivery sent'}</H>
+        {check.status === 'queued' && <L>No signal right now. The delivery and its photos send by themselves when you have signal. You can carry on.</L>}
         {check.status === 'checking' && <L>Reading the delivery note…</L>}
         {check.status === 'clean' && (
           <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>

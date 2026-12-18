@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { supabase, uploadPhoto, C } from '../lib';
+import { C } from '../lib';
+import { send as save } from '../outbox';
 import { Btn, Card, ErrorText, Field, H, L } from '../ui';
 import { takePhoto } from './Check';
-import { VoiceRecorder, uploadVoice, voiceSupported } from '../components/VoiceNote';
+import { VoiceRecorder, voiceSupported } from '../components/VoiceNote';
 
 const KINDS = ['Breakdown', 'Accident', 'Delay', 'Load damage', 'Road closure', 'Roadblock'];
 
@@ -20,15 +21,12 @@ export default function Issue({ uid, job, pos, go }) {
     if (!kind) return setErr('Choose what is happening first.');
     setBusy(true);
     try {
-      const photo_path = photo ? await uploadPhoto(uid, photo, 'issue') : null;
-      const voice_path = voice ? await uploadVoice(uid, voice, 'issue-voice') : null;
-      const row = { driver_id: uid, load_id: job?.id ?? null, kind, note: note.trim() || null, photo_path, lat: pos?.lat ?? null, lng: pos?.lng ?? null };
-      if (voice_path) row.voice_path = voice_path;
-      const { error } = await supabase.from('issues').insert(row);
-      if (error) throw error;
-      setSent(true);
-    } catch {
-      setErr('Could not send. Check your signal, or phone your control room.');
+      const files = [photo && { key: 'photo', label: 'issue', asset: photo }, voice && { key: 'voice', label: 'issue-voice', blob: voice }].filter(Boolean);
+      const r = await save(uid, 'issue', { load_id: job?.id ?? null, kind, note: note.trim(), lat: pos?.lat ?? null, lng: pos?.lng ?? null }, files, 20000);
+      if (r.error) throw new Error(r.error);
+      setSent(r.queued ? 'queued' : 'sent');
+    } catch (e) {
+      setErr(`Could not send. ${e.message} Phone your control room if it is urgent.`);
     } finally { setBusy(false); }
   }
 
@@ -36,8 +34,10 @@ export default function Issue({ uid, job, pos, go }) {
     return (
       <>
         <Card style={{ backgroundColor: C.okb, borderColor: 'transparent' }}>
-          <H style={{ color: C.ok }}>Report sent</H>
-          <Text style={{ fontSize: 17, color: C.ok }}>Your control room has it, with your location{photo ? ', photo' : ''}{voice ? ', voice note' : ''}.</Text>
+          <H style={{ color: C.ok }}>{sent === 'queued' ? 'Report saved on this phone' : 'Report sent'}</H>
+          <Text style={{ fontSize: 17, color: C.ok }}>{sent === 'queued'
+            ? 'No signal right now. It sends by itself when you have signal. If it is urgent, phone your control room or call 112.'
+            : `Your control room has it, with your location${photo ? ', photo' : ''}${voice ? ', voice note' : ''}.`}</Text>
         </Card>
         <Btn title="Back" onPress={() => go(job ? 'job' : 'home')} />
       </>

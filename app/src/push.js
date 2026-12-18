@@ -1,6 +1,6 @@
 // Push notifications on the website and home-screen app (Web Push). The phone is told about new jobs, bookings,
 // deliveries, messages and calls even when the app is closed. The database decides who gets what
-// (supabase/migrations/20261220000000_push_notifications.sql); the 'push' edge function sends them.
+// (supabase/migrations/20261223000000_push_notifications.sql); the 'push' edge function sends them.
 import { Platform } from 'react-native';
 import { supabase } from './lib';
 import { registerWorker } from './permissions';

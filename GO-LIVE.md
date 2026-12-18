@@ -179,7 +179,7 @@ What it does: every transporter gets an EFT reference (TSNF-0001), a 90 day free
 
 Transporters invoice their own clients from loads whose POD is approved. Part of the "Billing and Rates with Xero" add-on (on during the trial).
 
-1. Run `supabase/migrations/20261219000000_client_invoicing.sql` in the SQL editor.
+1. Run `supabase/migrations/20261222000000_client_invoicing.sql` in the SQL editor.
 2. Deploy the `client-invoicing` edge function with Verify JWT ON.
 3. Xero (optional, free): in the TSN Fleet app on developer.xero.com add a second redirect URI,
    `https://<project>.supabase.co/functions/v1/client-invoicing`, and make sure the app may ask for
@@ -201,7 +201,7 @@ the app registers them once expo-notifications is added to the store build.
 
 Nobody types a key: the database makes the shared secret, and the push function makes the Web Push keys the first
 time it runs (both kept in the server-only push_config table).
-1. Turn on the `pg_net` extension, then run `20261220000000_push_notifications.sql`.
+1. Turn on the `pg_net` extension, then run `20261223000000_push_notifications.sql`.
 2. Deploy the `push` edge function with Verify JWT OFF (the shared secret header protects it), and call it once so
    it makes its keys (it answers "Not allowed", which is fine).
 3. `update push_config set function_url = 'https://<project>.supabase.co/functions/v1/push';`
@@ -215,7 +215,7 @@ Tests: `supabase/tests/push_test.sql`.
 
 ## Document expiry reminders
 
-Run `20261221000000_document_reminders.sql` (after the push notifications migration). Reminders for the newest
+Run `20261224000000_document_reminders.sql` (after the push notifications migration). Reminders for the newest
 verified copy of each driver and truck document: 30, 14, 7 and 1 day before, on the day, then weekly for 8 weeks.
 Office (control room and company admin) and, for driver documents, the driver. 30 days, 7 days and expired also
 go by email (needs `SMTP_PASS` on the `push` function). It runs when the office opens the app, once a day per company.

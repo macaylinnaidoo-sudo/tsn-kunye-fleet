@@ -1,6 +1,6 @@
 // Invoicing clients ("POD to paid"): loads whose POD is approved become invoices in one tap, sent to the
 // transporter's own Xero (with the POD photos) or emailed and recorded here. Also: who owes what, and settings.
-// The database does the sums and numbering (supabase/migrations/20261219000000_client_invoicing.sql);
+// The database does the sums and numbering (supabase/migrations/20261222000000_client_invoicing.sql);
 // Xero and email go through the client-invoicing edge function.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';

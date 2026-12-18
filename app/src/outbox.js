@@ -140,6 +140,14 @@ async function step(d, ref) {
 
 const SEND = {
   step: (it) => step({ ...it.data, at: it.at }, it.id),
+  async stop(it) {
+    const d = it.data;
+    const { data, error } = await supabase.rpc('driver_stop', {
+      p_load: d.load_id, p_stop: d.stop_no, p_type: d.type, p_at: it.at, p_lat: d.lat ?? null, p_lng: d.lng ?? null, p_ref: it.id
+    });
+    if (error) throw error;
+    return data;
+  },
   async pod(it, fg) {
     const p = await uploadFiles(it);
     const d = it.data;

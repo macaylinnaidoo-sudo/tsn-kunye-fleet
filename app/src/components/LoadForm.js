@@ -67,16 +67,26 @@ function Place({ label, value, onChange }) {
   );
 }
 
-export default function LoadForm({ mode, profile, onDone }) {
+const spot = (name, lat, lng) => (name && lat != null && lng != null ? { name, lat, lng } : null);
+const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+let stopKey = 0;
+
+// copy: an earlier load to book again (same places, stops, goods and notes; new date).
+export default function LoadForm({ mode, profile, onDone, copy }) {
   const [companies, setCompanies] = useState([]);
-  const [other, setOther] = useState(null);
-  const [pickup, setPickup] = useState(null);
-  const [drop, setDrop] = useState(null);
-  const [goods, setGoods] = useState('');
-  const [weight, setWeight] = useState('');
+  const [other, setOther] = useState(copy ? (mode === 'client' ? copy.transporter_id : copy.client_id) ?? null : null);
+  const [pickup, setPickup] = useState(copy ? spot(copy.pickup_name, copy.pickup_lat, copy.pickup_lng) : null);
+  const [drop, setDrop] = useState(copy ? spot(copy.drop_name, copy.drop_lat, copy.drop_lng) : null);
+  // Stops on the way, in driving order: { key, kind: 'pickup' | 'drop', place: { name, lat, lng } | null, note }.
+  const [via, setVia] = useState(() => (Array.isArray(copy?.via) ? copy.via : []).map((s) => ({ key: ++stopKey, kind: s.kind, place: spot(s.name, s.lat, s.lng), note: s.note ?? '' })));
+  const [goods, setGoods] = useState(copy?.goods ?? '');
+  const [weight, setWeight] = useState(copy?.weight_t != null ? String(copy.weight_t) : '');
   const [po, setPo] = useState('');
   const [when, setWhen] = useState('');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(copy?.notes ?? '');
+  const [repeat, setRepeat] = useState(false);
+  const [days, setDays] = useState([]);
+  const [until, setUntil] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [km, setKm] = useState(null);
@@ -86,27 +96,36 @@ export default function LoadForm({ mode, profile, onDone }) {
   // Control room only: its own customers, who are not on the platform.
   const own = mode !== 'client' && ['dispatcher', 'manager'].includes(profile.role);
   const [customers, setCustomers] = useState([]);
-  const [customer, setCustomer] = useState(null);       // id of an own customer
+  const [customer, setCustomer] = useState(copy?.customer_id ?? null);       // id of an own customer
   const [newCust, setNewCust] = useState(null);         // { name, contact_name, phone, email } while adding one
   const billTo = other || customer || (newCust?.name?.trim() ? 'new' : null);
 
   // Road distance from the server (truck route, then car route, kept in a cache). The database uses the same
   // cached figure for the price, so what is shown here is what gets saved. Straight line x 1.3 if the routers fail.
+  // With stops, each leg is looked up (and cached) and the legs are added up, the same way the database does.
+  const points = [pickup, ...via.map((s) => s.place), drop];
+  const routeKey = points.map((p) => (p ? `${p.lat},${p.lng}` : '-')).join('|');
   useEffect(() => {
     setKm(null); setRoute(null); setQuote(null);
-    if (!pickup || !drop) return undefined;
+    if (points.some((p) => !p)) return undefined;
     let live = true;
     const t = setTimeout(async () => {
-      let r = null;
-      try {
-        const { data } = await supabase.functions.invoke('route', { body: { pickup: { lat: pickup.lat, lng: pickup.lng }, drop: { lat: drop.lat, lng: drop.lng } } });
-        if (data?.km > 0) r = data;
-      } catch { r = null; }
-      if (!r) r = { km: estimateKm(pickup, drop), minutes: null, source: 'estimate' };
-      if (live) { setKm(r.km); setRoute(r); }
+      let km = 0, minutes = 0, sources = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i], b = points[i + 1];
+        let r = null;
+        try {
+          const { data } = await supabase.functions.invoke('route', { body: { pickup: { lat: a.lat, lng: a.lng }, drop: { lat: b.lat, lng: b.lng } } });
+          if (data?.km > 0) r = data;
+        } catch { r = null; }
+        if (!r) r = { km: estimateKm(a, b), minutes: null, source: 'estimate' };
+        km += r.km; minutes = minutes == null || r.minutes == null ? null : minutes + r.minutes; sources.push(r.source);
+      }
+      const source = sources.includes('estimate') ? 'estimate' : sources.includes('car') ? 'car' : sources[0];
+      if (live) { setKm(Math.round(km * 10) / 10); setRoute({ km, minutes, source }); }
     }, 400);
     return () => { live = false; clearTimeout(t); };
-  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng]);
+  }, [routeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setQuote(null);
@@ -140,6 +159,9 @@ export default function LoadForm({ mode, profile, onDone }) {
 
   async function save() {
     if (!pickup || !drop) return setErr('Set both the pickup and the drop-off address.');
+    if (via.some((s) => !s.place)) return setErr('Set the address of every stop, or remove the stop.');
+    if (repeat && !days.length) return setErr('Choose the days the load repeats on.');
+    if (repeat && !when.trim()) return setErr('Set the pickup date and time. Repeats use the same time of day.');
     if (!billTo) return setErr(own ? 'Choose the customer, or add a new one.' : `Choose the ${otherKind}.`);
     let pickup_at = null;
     if (when.trim()) {
@@ -169,7 +191,8 @@ export default function LoadForm({ mode, profile, onDone }) {
       customer_id: own ? customer_id : null,
       goods: goods.trim(), weight_t: weight ? Number(weight) : null, po_number: po.trim() || null, notes: notes.trim() || null,
       pickup_name: pickup.name, pickup_lat: pickup.lat, pickup_lng: pickup.lng,
-      drop_name: drop.name, drop_lat: drop.lat, drop_lng: drop.lng, pickup_at, status: 'requested'
+      drop_name: drop.name, drop_lat: drop.lat, drop_lng: drop.lng, pickup_at, status: 'requested',
+      via: via.map((s) => ({ kind: s.kind, name: s.place.name, lat: s.place.lat, lng: s.place.lng, ...(s.note.trim() ? { note: s.note.trim() } : {}) }))
     };
     if (mode !== 'client' && agreed.trim()) {
       const p = Number(agreed.replace(/\s/g, '').replace(',', '.'));
@@ -181,8 +204,20 @@ export default function LoadForm({ mode, profile, onDone }) {
       row.transporter_id = data?.[0]?.id;
     }
     const { error } = await supabase.from('loads').insert(row);
+    if (error) { setBusy(false); return setErr('Could not save the load. ' + error.message); }
+    if (repeat) {
+      // The first load is the one just booked; the repeat books the following days, a week ahead at a time.
+      const { pickup_at: first, status, ...template } = row;
+      const local = new Date(first);
+      const day = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`;
+      const time = `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`;
+      const { error: re } = await supabase.from('load_repeats').insert({ company_id: profile.company_id, template, weekdays: days, pickup_time: time,
+        starts_on: day, made_until: day, ends_on: until.trim() || null });
+      if (re) { setBusy(false); return setErr('The load is booked, but the repeat could not be saved. ' + re.message); }
+      const { data: n } = await supabase.rpc('repeat_loads_run');
+      notify('Repeat set', `${n ? `${n} more load${n > 1 ? 's' : ''} booked for the coming week. ` : ''}New ones are booked a week ahead. Stop it any time under Repeating loads.`);
+    }
     setBusy(false);
-    if (error) return setErr('Could not save the load. ' + error.message);
     if (invited) notify('Load saved', invited.includes('@') ? `Onboarding form sent to ${invited}. You get an alert when they finish it.` : `Onboarding form ${invited}`);
     onDone();
   }
@@ -216,6 +251,21 @@ export default function LoadForm({ mode, profile, onDone }) {
         </View>
       </Card>
       <Place label="Pickup" value={pickup} onChange={setPickup} />
+      {via.map((s, i) => (
+        <Card key={s.key}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, fontFamily: FONT }}>{`Stop ${i + 1}`}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip on={s.kind === 'pickup'} text="Collect" onPress={() => setVia((l) => l.map((x) => (x.key === s.key ? { ...x, kind: 'pickup' } : x)))} />
+              <Chip on={s.kind === 'drop'} text="Drop off" onPress={() => setVia((l) => l.map((x) => (x.key === s.key ? { ...x, kind: 'drop' } : x)))} />
+            </View>
+          </View>
+          <Place label="Address" value={s.place} onChange={(p) => setVia((l) => l.map((x) => (x.key === s.key ? { ...x, place: p } : x)))} />
+          <Field label="Note for this stop (optional)" value={s.note} onChangeText={(t) => setVia((l) => l.map((x) => (x.key === s.key ? { ...x, note: t } : x)))} placeholder="Ask for Thabo at gate 2" />
+          <Btn title="Remove this stop" kind="ghost" onPress={() => setVia((l) => l.filter((x) => x.key !== s.key))} />
+        </Card>
+      ))}
+      {via.length < 8 && <Btn title={via.length ? 'Add another stop on the way' : 'Add a stop on the way'} kind="secondary" onPress={() => setVia((l) => [...l, { key: ++stopKey, kind: 'drop', place: null, note: '' }])} />}
       <Place label="Drop-off" value={drop} onChange={setDrop} />
       <Field label="Goods" value={goods} onChangeText={setGoods} placeholder="Steel coils" />
       <Field label="Weight (tonnes)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="28" />
@@ -230,6 +280,25 @@ export default function LoadForm({ mode, profile, onDone }) {
         <Field label="Pickup time (optional)" value={when} onChangeText={setWhen} placeholder="2026-12-11 08:00" />
       )}
       <Field label="Notes for the driver (optional)" value={notes} onChangeText={setNotes} placeholder="Gate code, loading bay, PPE" />
+      <Card>
+        <PillButton on={repeat} text={repeat ? 'Repeats: on' : 'Repeat this load'} onPress={() => setRepeat((r) => !r)} />
+        {repeat && (
+          <>
+            <L>Every week on</L>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {DAYS.map(([d, name]) => <Chip key={d} on={days.includes(d)} text={name} onPress={() => setDays((l) => (l.includes(d) ? l.filter((x) => x !== d) : [...l, d]))} />)}
+            </View>
+            {Platform.OS === 'web' ? (
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>Until (optional)</Text>
+                {createElement('input', { type: 'date', value: until, onChange: (e) => setUntil(e.target.value), 'aria-label': 'Repeat until',
+                  style: { minHeight: 52, borderRadius: 16, border: `1px solid ${C.line}`, background: 'rgba(255,255,255,0.72)', padding: '0 16px', fontSize: 17, color: C.ink, fontFamily: FONT, outline: 'none', boxSizing: 'border-box', width: '100%' } })}
+              </View>
+            ) : <Field label="Until (optional)" value={until} onChangeText={setUntil} placeholder="2027-03-31" />}
+            <L>Same places, goods and time of day as this booking. Loads are booked a week ahead, so the transporter can plan.</L>
+          </>
+        )}
+      </Card>
       {km != null && (
         <View style={{ gap: 4, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.rim, backgroundColor: 'rgba(255,255,255,0.6)' }}>
           <Text style={{ fontSize: 15, color: C.mut, fontFamily: FONT }}>{distanceText(km, route?.source, route?.minutes)}</Text>

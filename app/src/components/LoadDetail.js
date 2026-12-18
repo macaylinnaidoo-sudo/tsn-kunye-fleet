@@ -10,13 +10,15 @@ import TripCost from './TripCost';
 
 const EVENT = {
   assigned: 'Driver assigned', arrived_pickup: 'Arrived at pickup', departed_pickup: 'Left pickup',
-  arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered', note: 'Note'
+  arrived_drop: 'Arrived at drop-off', departed_drop: 'Left drop-off', delivered: 'Delivered', note: 'Note',
+  stop_arrived: 'Arrived at stop', stop_done: 'Left stop'
 };
+const eventText = (e, via) => (e.stop_no ? `${EVENT[e.type]} ${e.stop_no}${via?.[e.stop_no - 1]?.name ? ` (${via[e.stop_no - 1].name})` : ''}` : EVENT[e.type] ?? e.type);
 
 // Trailer registrations after the truck, like " + GP 11 TR + GP 12 TR".
 export const rigText = (l) => [l.trailer?.reg, l.trailer2?.reg].filter(Boolean).map((r) => ` + ${r}`).join('');
 
-export default function LoadDetail({ id, profile, onBack }) {
+export default function LoadDetail({ id, profile, onBack, onBookAgain }) {
   const [load, setLoad] = useState(null);
   const [events, setEvents] = useState([]);
   const [pod, setPod] = useState(null);
@@ -139,6 +141,23 @@ export default function LoadDetail({ id, profile, onBack }) {
           load.quoted_price != null ? `${rand(load.quoted_price)} excl. VAT (${load.price_note === 'Agreed price' ? 'agreed price' : load.price_note === 'Your agreed rate' ? 'client rate' : 'standard rate'})` : 'Price to be confirmed'].filter(Boolean).join(' · ')}</L>
       )}
 
+      {Array.isArray(load.via) && load.via.length > 0 && (
+        <Card>
+          <L>{`${load.via.length} stop${load.via.length > 1 ? 's' : ''} on the way`}</L>
+          {load.via.map((s, i) => {
+            const done = events.find((e) => e.type === 'stop_done' && e.stop_no === i + 1);
+            const here = events.find((e) => e.type === 'stop_arrived' && e.stop_no === i + 1);
+            return (
+              <View key={i} style={{ gap: 2 }}>
+                <Text style={{ fontSize: 16, color: C.ink }}>{`${i + 1}. ${s.kind === 'pickup' ? 'Collect' : 'Drop off'}: ${s.name}`}</Text>
+                <L>{done ? `Done, left ${timeOf(done.at)}` : here ? `Driver there since ${timeOf(here.at)}` : 'Not reached yet'}{s.note ? ` · ${s.note}` : ''}</L>
+              </View>
+            );
+          })}
+        </Card>
+      )}
+      {load.repeat_id ? <L>Part of a repeating booking.</L> : null}
+
       {ops && <TripCost loadId={id} refreshKey={load.updated_at} />}
 
       {loc && ['assigned', 'at_pickup', 'in_transit', 'at_drop'].includes(load.status) && (
@@ -190,10 +209,10 @@ export default function LoadDetail({ id, profile, onBack }) {
         </Card>
       )}
 
-      <Section icon="clock" title="Timeline" summary={events.length ? `${EVENT[events[events.length - 1].type] ?? events[events.length - 1].type}, ${timeOf(events[events.length - 1].at)}` : `Booked ${timeOf(load.created_at)}`}>
+      <Section icon="clock" title="Timeline" summary={events.length ? `${eventText(events[events.length - 1], load.via)}, ${timeOf(events[events.length - 1].at)}` : `Booked ${timeOf(load.created_at)}`}>
         <Text style={{ fontSize: 16, color: C.ink }}>{timeOf(load.created_at)}  Booked</Text>
         {events.map((e) => (
-          <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {EVENT[e.type] ?? e.type}
+          <Text key={e.id} style={{ fontSize: 16, color: C.ink }}>{timeOf(e.at)}  {eventText(e, load.via)}
             {/* Done without signal: the time is when the driver did it, and it reached the office later. */}
             {e.received_at && new Date(e.received_at) - new Date(e.at) > 5 * 60000 ? <Text style={{ color: C.mut }}>{`  (no signal, sent ${timeOf(e.received_at)})`}</Text> : null}
           </Text>
@@ -233,6 +252,7 @@ export default function LoadDetail({ id, profile, onBack }) {
       )}
 
       <ErrorText text={err} />
+      {onBookAgain && <Btn title="Book again" kind="secondary" onPress={() => onBookAgain(load)} />}
       {((role === 'client' && load.status === 'requested') || (ops && ['requested', 'assigned'].includes(load.status))) && (
         <Btn title="Cancel load" kind="ghost" onPress={() => confirmAction('Cancel this load?', 'The driver and the other company are told it is cancelled.', 'Cancel load', cancel)} />
       )}

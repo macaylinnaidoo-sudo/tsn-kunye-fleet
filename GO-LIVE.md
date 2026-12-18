@@ -259,3 +259,11 @@ Tests: `supabase/tests/document_reminders_test.sql`.
 - The service worker (`public/sw.js`) now keeps a copy of the app so it opens with no signal. The page is still fetched fresh
   whenever there is signal, so deploys are picked up as before.
 - Tests: `supabase/tests/driver_offline_test.sql`; browser check with the network cut: project files `fleet-web/offline/offline.mjs`.
+
+## Multi-stop and repeat loads
+- Migration `20261230000000_multi_stop_and_repeat.sql` (after driver offline): `loads.via` (up to 8 stops on the way, collect or drop off),
+  distance and price over every leg, `driver_stop()` for arriving at and leaving a stop, `load_repeats` with `repeat_loads_run()`.
+- No new edge function: the app asks the `route` function once per leg (needs the road distance function deployed for road kilometres).
+- Repeats are booked a week ahead when the control room or the client opens the app. Waiting time at stops on the way is shown
+  but not billed yet (billing still uses pickup and drop-off waiting).
+- Tests: `supabase/tests/multi_stop_test.sql`; browser check: project files `fleet-web/multi-stop/stops.mjs`.

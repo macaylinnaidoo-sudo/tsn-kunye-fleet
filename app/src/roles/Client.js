@@ -10,6 +10,7 @@ import LoadDetail from '../components/LoadDetail';
 import Messages from '../components/Messages';
 import { useUnread } from '../chat';
 import { InvoiceList, InvoiceView } from '../components/Invoices';
+import Repeats from '../components/Repeats';
 
 export default function Client({ profile, Shell }) {
   const [tab, setTab] = useState('loads');
@@ -17,6 +18,7 @@ export default function Client({ profile, Shell }) {
   const [loads, setLoads] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [invoice, setInvoice] = useState(null);
+  const [copy, setCopy] = useState(null);   // a load to book again
   const unread = useUnread();
 
   const refresh = useCallback(async () => {
@@ -26,6 +28,9 @@ export default function Client({ profile, Shell }) {
     setLoads((data ?? []).sort((a, b) => closed(a) - closed(b)));
   }, [profile.company_id]);
   usePullRefresh(refresh);
+
+  // Repeating bookings: book the coming week (each day only once), then show them.
+  useEffect(() => { supabase.rpc('repeat_loads_run').then(({ data }) => { if (data) refresh(); }, () => {}); }, [refresh]);
 
   useEffect(() => {
     refresh();
@@ -50,7 +55,7 @@ export default function Client({ profile, Shell }) {
       {invoice ? (
         <InvoiceView id={invoice} onBack={() => setInvoice(null)} />
       ) : open ? (
-        <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />
+        <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} onBookAgain={(l) => { setOpen(null); setCopy(l); setTab('book'); }} />
       ) : (
         <>
           {chatOpen ? null : <Tabs bottom value={tab} onChange={setTab} tabs={[['loads', 'My loads', list.length || ''], ['messages', 'Messages', unread || ''], ['invoices', 'Invoices'], ['book', 'Book a truck']]} />}
@@ -60,10 +65,11 @@ export default function Client({ profile, Shell }) {
               {toApprove > 0 && <Pill text={`${toApprove} delivery note${toApprove > 1 ? 's' : ''} to approve`} tone="warn" />}
               {loads === null ? <SkeletonList /> : <Grid>{list.map((l) => <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} />)}</Grid>}
               {loads !== null && !list.length && <><L>No loads yet. Book your first truck and you can follow it here.</L><Btn title="Book a truck" onPress={() => setTab('book')} /></>}
+              <Repeats refreshKey={list.length} onChange={refresh} />
             </View>
           )}
           {tab === 'invoices' && <InvoiceList onOpen={setInvoice} />}
-          {tab === 'book' && <LoadForm mode="client" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
+          {tab === 'book' && <LoadForm key={copy?.id ?? 'new'} mode="client" profile={profile} copy={copy} onDone={() => { setCopy(null); setTab('loads'); refresh(); }} />}
         </>
       )}
     </Shell>

@@ -3,6 +3,7 @@ import { Linking, Text } from 'react-native';
 import { supabase, hms, timeOf, C } from '../lib';
 import { Btn, Card, ErrorText, H, L, Pill } from '../ui';
 import { send, pending } from '../outbox';
+import { nextStop } from '../stops';
 
 const STAGE = {
   assigned: ['On the way to pickup', 'mut'], at_pickup: ['Waiting at pickup', 'warn'],
@@ -52,6 +53,15 @@ export default function Job({ uid, job, pos, refresh, go }) {
     setBusy(false);
   }
 
+  async function atStop(stop, type) {
+    setBusy(true); setErr('');
+    const r = await send(uid, 'stop', { load_id: job.id, stop_no: stop.no, type, lat: pos?.lat ?? null, lng: pos?.lng ?? null }, [], 8000);
+    if (r.error) setErr(`Could not send. ${r.error}`);
+    await refresh();
+    setBusy(false);
+  }
+
+  const stop = job.status === 'in_transit' ? nextStop(job) : null;
   const toPickup = job.status === 'assigned';
   const waiting = arrivedAt ? (now - new Date(arrivedAt).getTime()) / 1000 : 0;
   const free = (job.free_wait_min ?? 120) * 60;
@@ -61,6 +71,7 @@ export default function Job({ uid, job, pos, refresh, go }) {
     <>
       <Pill text={label} tone={tone} />
       <H>{toPickup || job.status === 'at_pickup' ? job.pickup_name : job.drop_name}</H>
+      {Array.isArray(job.via) && job.via.length > 0 && <L>{`${job.via.length} stop${job.via.length > 1 ? 's' : ''} on the way to ${job.drop_name}`}</L>}
       <L>{job.ref}{job.po_number ? ` · ${job.po_number}` : ''} · {[job.goods, job.weight_t ? `${job.weight_t} t` : null].filter(Boolean).join(', ')}</L>
 
       {(job.status === 'at_pickup' || job.status === 'at_drop') && arrivedAt && (
@@ -80,7 +91,20 @@ export default function Job({ uid, job, pos, refresh, go }) {
       {job.status === 'at_pickup' && (<>
         <Btn title="Loaded, start trip" busy={busy} onPress={() => move('in_transit', 'departed_pickup')} />
       </>)}
-      {job.status === 'in_transit' && (<>
+      {stop && (<>
+        <Card>
+          <L>{`Stop ${stop.no} of ${stop.total} · ${stop.kind === 'pickup' ? 'Collect here' : 'Drop off here'}`}</L>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink }}>{stop.name}</Text>
+          {stop.note ? <L>{stop.note}</L> : null}
+          {stop.arrived && <Text style={{ fontSize: 32, fontWeight: '800', color: C.warn, fontVariant: ['tabular-nums'] }}>{hms((now - new Date(stop.arrived).getTime()) / 1000)}</Text>}
+          {stop.arrived && <L>Waiting since {timeOf(stop.arrived)}</L>}
+        </Card>
+        {!stop.arrived && <Btn title="Navigate in Waze" onPress={() => waze(stop.lat, stop.lng)} />}
+        {!stop.arrived && <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(stop.lat, stop.lng)} />}
+        {!stop.arrived && <Btn title={`I've arrived at stop ${stop.no}`} kind="secondary" busy={busy} onPress={() => atStop(stop, 'stop_arrived')} />}
+        {stop.arrived && <Btn title={stop.no < stop.total ? `Done here, on to stop ${stop.no + 1}` : 'Done here, on to the drop-off'} busy={busy} onPress={() => atStop(stop, 'stop_done')} />}
+      </>)}
+      {job.status === 'in_transit' && !stop && (<>
         <Btn title="Navigate in Waze" onPress={() => waze(job.drop_lat, job.drop_lng)} />
         <Btn title="Navigate in Google Maps" kind="secondary" onPress={() => gmaps(job.drop_lat, job.drop_lng)} />
         <Btn title="I've arrived at drop-off" kind="secondary" busy={busy} onPress={() => move('at_drop', 'arrived_drop')} />

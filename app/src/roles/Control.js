@@ -20,6 +20,7 @@ import { ITEMS as CHECK_ITEMS } from '../screens/Check';
 const CHECK_LABEL = Object.fromEntries(CHECK_ITEMS);
 import Billing, { BillingBanner, useBilling } from '../components/Billing';
 import Invoices from '../components/Invoices';
+import Repeats from '../components/Repeats';
 
 const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'delivered', 'disputed'];
 
@@ -27,6 +28,7 @@ const OPEN = ['requested', 'assigned', 'at_pickup', 'in_transit', 'at_drop', 'de
 export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   const [tab, setTab] = useState('loads');
   const [open, setOpen] = useState(null);
+  const [copy, setCopy] = useState(null);   // a load to book again
   const [loads, setLoads] = useState([]);
   const [locs, setLocs] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -75,6 +77,8 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
     if (!myCompany) return;
     supabase.rpc('document_reminders_run').then(() => {}, () => {});
     supabase.rpc('maintenance_reminders_run').then(() => {}, () => {});
+    // Repeating loads: book the coming week (each day only once).
+    supabase.rpc('repeat_loads_run').then(({ data }) => { if (data) refresh(); }, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -106,7 +110,8 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
   // Lets the page hide its title while a load is open, so the load reads as its own screen.
   useEffect(() => { onDetail?.(!!open || chatOpen); }, [open, chatOpen, onDetail]);
 
-  if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }} />;
+  if (open) return <LoadDetail id={open} profile={profile} onBack={() => { setOpen(null); refresh(); }}
+    onBookAgain={myCompany ? (l) => { setOpen(null); setCopy(l); setTab('new'); } : undefined} />;
 
   const waiting = loads.filter((l) => l.status === 'requested').length;
   const faults = checks.filter((c) => c.faults > 0);
@@ -142,6 +147,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
             return <LoadRow key={l.id} load={l} onPress={() => setOpen(l.id)} extra={extra} />;
           })}</Grid>
           {loaded && !loads.length && <L>No open loads. Tap New load to add one, or wait for a client to book.</L>}
+          {myCompany && <Repeats refreshKey={loads.length} onChange={refresh} />}
         </View>
       )}
 
@@ -197,7 +203,7 @@ export function ControlBody({ profile, bottomTabs = true, onDetail }) {
       {tab === 'fleet' && myCompany && <Fleet company={myCompany} profile={profile} />}
       {tab === 'customers' && myCompany && <Customers company={myCompany} />}
 
-      {tab === 'new' && <LoadForm mode="control" profile={profile} onDone={() => { setTab('loads'); refresh(); }} />}
+      {tab === 'new' && <LoadForm key={copy?.id ?? 'new'} mode="control" profile={profile} copy={copy} onDone={() => { setCopy(null); setTab('loads'); refresh(); }} />}
     </View>
   );
 }
